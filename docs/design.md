@@ -375,6 +375,13 @@ device.
   the person.
 - Tap opens that agent's chat at the ask (`pocketdevdesk://agent/<machine>/<terminal>`).
 - No answering from the notification in v1 (the command must be seen).
+- The notification has the app's own sound (`res/raw/pdd_ask.wav`, channel `needs_you_v2`:
+  Android fixes a channel's sound once made), not the person's default.
+- Settings › Notifications › "Show asks as floating bubbles" (off by default, Android 11+):
+  an ask floats as a bubble whose expanded view is that agent's full chat. The bubble is its
+  own activity with its own Dart entry (`bubbleMain`): the same data layer, no watch service,
+  no notifications, so the person sees the command and answers there. Asks only; finished and
+  error notices never float. Unverified on a phone: memory and battery cost of the second engine.
 - Two more switches, both off by default: "reports an error" (herdr-core's `error`
   phase: `<title> reported an error`, never the raw error on the lock screen, withdrawn
   when the agent leaves `error`) and "turn ends" (working, then done or idle). No agent

@@ -41,6 +41,23 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        AskNotification.ensureChannel(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.pocketdevdesk/ask_bubble")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "show") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                result.success(
+                    AskNotification.show(
+                        applicationContext,
+                        call.argument<Int>("id") ?: 0,
+                        call.argument<String>("title") ?: "",
+                        call.argument<String>("body") ?: "",
+                        call.argument<String>("link") ?: "",
+                    ),
+                )
+            }
         share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.pocketdevdesk/share").also {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {

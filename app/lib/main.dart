@@ -16,16 +16,31 @@ import 'data/services/notifier.dart';
 import 'data/services/ssh_link.dart';
 import 'data/services/update_check.dart';
 
-Future<void> main() async {
+Future<void> main() => _run(bubble: false);
+
+/// The entry of the floating bubble (`BubbleActivity`): the same data layer, one agent's
+/// chat and nothing else. It watches nothing and notifies nothing.
+@pragma('vm:entry-point')
+Future<void> bubbleMain() => _run(bubble: true);
+
+Future<void> _run({required bool bubble}) async {
   WidgetsFlutterBinding.ensureInitialized();
   final dir = await getApplicationSupportDirectory();
-  final notifier = AndroidNotifier();
+  final notifier = bubble ? null : AndroidNotifier();
   // getApplicationSupportDirectory is the app's files folder, where Android reads them.
-  final widgets = AndroidHomeWidgets(Directory('${dir.path}/widgets'));
-  final launchLink = await notifier.init() ?? await widgets.initialLink();
+  final widgets = bubble
+      ? null
+      : AndroidHomeWidgets(Directory('${dir.path}/widgets'));
+  final bubbleLink = bubble
+      ? await const MethodChannel('dev.pocketdevdesk/bubble')
+            .invokeMethod<String>('link')
+      : null;
+  final launchLink = bubble
+      ? null
+      : await notifier!.init() ?? await widgets!.initialLink();
   final taps = StreamController<String>.broadcast();
-  notifier.taps.listen(taps.add);
-  widgets.taps.listen(taps.add);
+  notifier?.taps.listen(taps.add);
+  widgets?.taps.listen(taps.add);
   final sums = await rootBundle.loadString('assets/pocketd/SHA256SUMS');
   final services = AppServices(
     machines: MachinesRepository(
@@ -42,17 +57,17 @@ Future<void> main() async {
     chatCache: FileChatCache(dir),
     prefs: FilePrefStore(dir),
     logos: FileLogoStore(dir),
-    releases: const GithubReleases(),
+    releases: bubble ? null : const GithubReleases(),
     notifier: notifier,
     notifyTaps: taps.stream,
     launchLink: launchLink,
     homeWidgets: widgets,
-    shares: IncomingShare(),
+    shares: bubble ? null : IncomingShare(),
   );
-  widgets.refreshes.listen((_) => unawaited(services.refreshWidgets()));
+  widgets?.refreshes.listen((_) => unawaited(services.refreshWidgets()));
   // Before the first frame, so the app never flashes the default theme.
   await services.theme.load();
   await services.drafts.load();
-  runApp(PocketDevDeskApp(services: services));
+  runApp(PocketDevDeskApp(services: services, bubbleLink: bubbleLink));
   await services.start();
 }

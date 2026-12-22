@@ -74,6 +74,18 @@
         <meta-data
             android:name="dev.pocketdevdesk.STAT_ICON"
             android:resource="@drawable/ic_stat_crook" />
+        <!-- The expanded floating bubble of an ask: one agent's chat in its own engine. -->
+        <activity
+            android:name=".BubbleActivity"
+            android:exported="false"
+            android:allowEmbedded="true"
+            android:resizeableActivity="true"
+            android:documentLaunchMode="always"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize" />
         <!-- Home-screen widgets: they show what the app last wrote, and never fetch. -->
         <receiver
             android:name=".NeedsYouWidget"

@@ -19,6 +19,7 @@ class FakeNotifier implements Notifier {
   bool grant = true;
   final log = <String>[];
   final shows = <Show>[];
+  bool bubbles = false;
 
   @override
   Future<bool> requestPermission() async {
@@ -264,6 +265,21 @@ void main() {
     await d.load();
     expect(d.failures, isTrue);
   });
+
+  test(
+    'bubbles_switch_is_off_by_default_persists_and_reaches_the_notifier',
+    () async {
+      expect(c.bubbles, isFalse);
+      await c.setBubbles(true);
+      expect(n.bubbles, isTrue);
+      expect(prefs.values['notify.bubbles'], '1');
+      final fresh = FakeNotifier();
+      final d = NotifyController(notifier: fresh, source: src, prefs: prefs);
+      await d.load();
+      expect(d.bubbles, isTrue);
+      expect(fresh.bubbles, isTrue, reason: 'a restart keeps floating asks');
+    },
+  );
 
   test('failures_on_announces_an_error_in_background', () async {
     await c.setEnabled(true);

@@ -30,11 +30,15 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   static const _enabledKey = 'notify.enabled';
   static const _finishedKey = 'notify.finished';
   static const _failuresKey = 'notify.failures';
+  static const _bubblesKey = 'notify.bubbles';
   static const _batteryKey = 'notify.battery_asked';
 
   bool enabled = false;
   bool finished = false;
   bool failures = false;
+
+  /// Asks float over other apps as a bubble with the agent's chat in it.
+  bool bubbles = false;
 
   /// Why it is off after being turned on: the permission was refused.
   String? refused;
@@ -76,6 +80,8 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
     enabled = await prefs.read(_enabledKey) == '1';
     finished = await prefs.read(_finishedKey) == '1';
     failures = await prefs.read(_failuresKey) == '1';
+    bubbles = await prefs.read(_bubblesKey) == '1';
+    notifier.bubbles = bubbles;
     _policy = _newPolicy();
     notifyListeners();
   }
@@ -123,6 +129,13 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
     _policy = _newPolicy();
     notifyListeners();
     await prefs.write(_finishedKey, on ? '1' : '0');
+  }
+
+  Future<void> setBubbles(bool on) async {
+    bubbles = on;
+    notifier.bubbles = on;
+    notifyListeners();
+    await prefs.write(_bubblesKey, on ? '1' : '0');
   }
 
   Future<void> setFailures(bool on) async {
