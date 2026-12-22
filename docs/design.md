@@ -377,17 +377,19 @@ device.
 - No answering from the notification in v1 (the command must be seen).
 - The notification has the app's own sound (`res/raw/pdd_ask.wav`, channel `needs_you_v2`:
   Android fixes a channel's sound once made), not the person's default.
-- Settings › Notifications › "Floating project chats" (off by default, Android 11+): while
-  the app is in the background, each project (a folder on a machine) with an agent working or
-  asking floats as an Android bubble, like chat heads. The project touched last is in front
+- Settings › Notifications › "Floating project chats" (off by default, Android 11+): each
+  project (a folder on a machine) with an agent working or
+  asking floats as an Android bubble, like chat heads, with its own icon (its initials on a
+  muted colour fixed by the project). They are posted while the app is open: Android floats
+  only what a foreground app posts, and a bubble then stays afloat once the app is behind. The project touched last is in front
   (Android orders bubbles by last post, so they are posted oldest first); at most five. A
   bubble opens that project's chat on the agent the person had open last, or on the one that
   is asking, with a strip to switch between the project's agents. "Last open" is kept in the
   prefs (`bubbles.recent`) so the app and the bubble, two Flutter engines, agree. The quiet
-  bubbles sit on the low-importance channel `project_chats`; an ask takes its project's
+  bubbles sit on the silent, default-importance channel `project_chats_v2` (bubbles need
+  default importance or more); an ask takes its project's
   notification id on `needs_you_v2` and rings, and when it is answered the quiet bubble is
-  posted again. A project with no live agent loses its bubble; opening the app takes them all
-  down. The bubble is its own activity with its own Dart entry (`bubbleMain`): the same data
+  posted again. A project with no live agent loses its bubble. The bubble is its own activity with its own Dart entry (`bubbleMain`): the same data
   layer, no watch service, no notifications, so the person sees the command and answers
   there. Finished and error notices never float. Unverified on a phone: memory and battery
   cost of the second engine.

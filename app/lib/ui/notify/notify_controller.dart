@@ -42,7 +42,7 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   bool finished = false;
   bool failures = false;
 
-  /// Projects with a live agent float over other apps as chat bubbles while the app is behind.
+  /// Projects with a live agent float over other apps as chat bubbles.
   bool bubbles = false;
 
   /// Why it is off after being turned on: the permission was refused.
@@ -162,7 +162,9 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   String? _bubbleSig;
 
   Future<void> _syncBubbles({required bool cancelled}) async {
-    final want = enabled && bubbles && !_foreground;
+    // Posted while the app is open: Android floats only what a foreground app posts, and a
+    // bubble then stays afloat after the app goes behind.
+    final want = enabled && bubbles;
     final plan = want
         ? planBubbles(_last, await recents?.read() ?? const {})
         : const <ProjectBubble>[];

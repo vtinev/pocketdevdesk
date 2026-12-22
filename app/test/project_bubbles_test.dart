@@ -125,26 +125,20 @@ void main() {
       c.start();
     });
 
-    test(
-      'posts_in_the_background_only_and_not_again_when_nothing_changed',
-      () async {
-        await feed([a('t1')]);
-        expect(n.synced, isEmpty, reason: 'the app is open');
-        c.didChangeAppLifecycleState(AppLifecycleState.paused);
-        await pumpEventQueue();
-        expect(n.synced, [
-          ['m1//p/one>t1'],
-        ]);
-        await feed([a('t1', since: 2000)]);
-        expect(n.synced, hasLength(1));
-      },
-    );
-
-    test('opening_the_app_takes_the_bubbles_down', () async {
-      c.didChangeAppLifecycleState(AppLifecycleState.paused);
+    test('posts_while_open_and_not_again_when_nothing_changed', () async {
       await feed([a('t1')]);
-      c.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      expect(n.synced, [
+        ['m1//p/one>t1'],
+      ], reason: 'Android floats only what a foreground app posts');
+      c.didChangeAppLifecycleState(AppLifecycleState.paused);
       await pumpEventQueue();
+      await feed([a('t1', since: 2000)]);
+      expect(n.synced, hasLength(1));
+    });
+
+    test('a_project_with_no_live_agent_is_taken_down', () async {
+      await feed([a('t1')]);
+      await feed([]);
       expect(n.synced.last, isEmpty);
     });
 
