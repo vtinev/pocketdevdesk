@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.21.0](https://github.com/vtinev/pocketdevdesk/compare/v0.20.0...v0.21.0) (2026-12-22)
+
+
+### Features
+
+* **notify:** let every project float without tapping each one ([c89c712](https://github.com/vtinev/pocketdevdesk/commit/c89c712e0a8ea74d909d7035bbdd7ba9f5eec91b))
+
+
+### Fixes
+
+* **notify:** collapse the bubble from the chat's back arrow ([b73107a](https://github.com/vtinev/pocketdevdesk/commit/b73107a54068cb8d3cc9e4654a4b103be714f743))
+* **pocketd:** pick a big png logo before a favicon ico ([9f662e8](https://github.com/vtinev/pocketdevdesk/commit/9f662e89cc0c1cd75fb129e69f60cbb76ad7fad1))
+
 ## [0.20.0](https://github.com/vtinev/pocketdevdesk/compare/v0.19.0...v0.20.0) (2026-12-22)
 
 
