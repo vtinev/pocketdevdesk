@@ -6,7 +6,10 @@ import android.app.PendingIntent
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ShortcutInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
@@ -25,7 +28,8 @@ import androidx.core.graphics.drawable.IconCompat
 object AskNotification {
     /** Matches `AndroidNotifier.asks`; the channel is made here first, with bubbles allowed. */
     const val CHANNEL = "needs_you_v2"
-    const val PROJECT_CHANNEL = "project_chats"
+    const val PROJECT_CHANNEL = "project_chats_v2"
+    private const val OLD_PROJECT_CHANNEL = "project_chats"
 
     fun ensureChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -47,8 +51,10 @@ object AskNotification {
 
     private fun ensureProjectChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
+        // Android bubbles only from default importance up; the first channel was low.
+        nm.deleteNotificationChannel(OLD_PROJECT_CHANNEL)
         if (nm.getNotificationChannel(PROJECT_CHANNEL) != null) return
-        val channel = NotificationChannel(PROJECT_CHANNEL, "Floating project chats", NotificationManager.IMPORTANCE_LOW).apply {
+        val channel = NotificationChannel(PROJECT_CHANNEL, "Floating project chats", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = "A bubble for each project with an agent working, while the app is in the background."
             setSound(null, null)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)
@@ -98,8 +104,9 @@ object AskNotification {
             uri
         }
         val shortcutId = "${uri.host}:${uri.path}"
-        val agent = Person.Builder().setName(title).setKey(shortcutId).setBot(true).build()
-        val icon = IconCompat.createWithResource(context, R.mipmap.ic_launcher)
+        val icon = if (uri.host == "project") projectIcon(shortcutId, title) else IconCompat.createWithResource(context, R.mipmap.ic_launcher)
+        // Not a bot: Android takes a conversation of bots only for no conversation, and never bubbles it.
+        val agent = Person.Builder().setName(title).setKey(shortcutId).setIcon(icon).build()
         ShortcutManagerCompat.pushDynamicShortcut(
             context,
             ShortcutInfoCompat.Builder(context, shortcutId)
@@ -135,10 +142,9 @@ object AskNotification {
             .setContentText(body)
             .setContentIntent(openIntent)
             .setAutoCancel(alert)
-            .setOnlyAlertOnce(!alert)
-            .setSilent(!alert)
+            .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(if (alert) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
+            .setPriority(if (alert) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             // Private: the lock screen shows no title or body, as with the plugin's.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setShortcutId(shortcutId)
@@ -148,5 +154,36 @@ object AskNotification {
             .build()
         context.getSystemService(NotificationManager::class.java).notify(id, n)
         return true
+    }
+
+    /** Calm, muted grounds: the bubbles sit over other apps and must not shout. */
+    private val GROUNDS = intArrayOf(
+        0xFF4F6B5E.toInt(), 0xFF5D5A7A.toInt(), 0xFF7A5A4F.toInt(), 0xFF4E6478.toInt(),
+        0xFF6E6A4A.toInt(), 0xFF6B4F64.toInt(), 0xFF4A6E6E.toInt(), 0xFF6A5D4A.toInt(),
+    )
+
+    /** Up to two letters: one per word of the name, or its first letter. */
+    internal fun initials(name: String): String {
+        val words = name.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        val s = if (words.size > 1) "${words[0].first()}${words[1].first()}" else words.firstOrNull()?.take(1) ?: "?"
+        return s.uppercase()
+    }
+
+    /** A project's own bubble: its initials on a colour fixed by its key. */
+    private fun projectIcon(key: String, name: String): IconCompat {
+        // Adaptive: 108 units square, the circle the launcher masks to is the middle 72.
+        val size = 216
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(GROUNDS[Math.floorMod(key.hashCode(), GROUNDS.size)])
+        val text = initials(name)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFEDEBE6.toInt()
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            textSize = if (text.length > 1) size * 0.24f else size * 0.30f
+        }
+        c.drawText(text, size / 2f, size / 2f - (p.descent() + p.ascent()) / 2f, p)
+        return IconCompat.createWithAdaptiveBitmap(bmp)
     }
 }
