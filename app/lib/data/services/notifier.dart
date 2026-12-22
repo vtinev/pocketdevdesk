@@ -7,6 +7,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart'
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../ui/notify/notify_policy.dart';
+import '../../ui/notify/project_bubbles.dart';
 
 /// The phone's notifications and the background watch. Nothing leaves the device.
 abstract interface class Notifier {
@@ -15,8 +16,12 @@ abstract interface class Notifier {
   Future<void> show(Show s);
   Future<void> cancel(String key);
 
-  /// Whether an ask may float as a bubble (Android 11+; the person also allows it in Android).
+  /// Whether projects float as chat bubbles (Android 11+; the person also allows it in Android).
   set bubbles(bool on);
+
+  /// The floating chat heads: exactly [projects], newest first. Others are taken down.
+  /// Quiet; an ask rings through [show] and keeps its bubble until it is answered.
+  Future<void> syncProjects(List<ProjectBubble> projects);
 
   /// Starts, or updates, the quiet service that keeps links open ("Watching N agents",
   /// "Preview open: ..."). With [closeAction] its notification has a Close button whose
@@ -144,17 +149,24 @@ class AndroidNotifier implements Notifier {
 
   static const _bubbleChannel = MethodChannel('dev.pocketdevdesk/ask_bubble');
 
+  /// The bubble id an ask took, by its key, so answering it takes that one down.
+  final _asked = <String, int>{};
+
   @override
   Future<void> show(Show s) async {
-    if (_bubbles && s.bubble && s.link != null) {
+    if (s.bubble case final b? when _bubbles) {
       // False below Android 11: the plain notification then.
+      final id = _id(b.key);
       final done = await _bubbleChannel.invokeMethod<bool>('show', {
-        'id': _id(s.key),
+        'id': id,
         'title': s.title,
         'body': s.body,
-        'link': s.link,
+        'link': b.link,
       });
-      if (done == true) return;
+      if (done == true) {
+        _asked[s.key] = id;
+        return;
+      }
     }
     await _plugin.show(
       id: _id(s.key),
@@ -166,7 +178,27 @@ class AndroidNotifier implements Notifier {
   }
 
   @override
-  Future<void> cancel(String key) => _plugin.cancel(id: _id(key));
+  Future<void> cancel(String key) async {
+    if (_asked.remove(key) case final id?) await _plugin.cancel(id: id);
+    await _plugin.cancel(id: _id(key));
+  }
+
+  @override
+  Future<void> syncProjects(List<ProjectBubble> projects) async {
+    if (!_bubbles && projects.isNotEmpty) return;
+    // Oldest first: Android puts the one posted last in front.
+    await _bubbleChannel.invokeMethod<void>('sync', {
+      'projects': [
+        for (final p in projects.reversed)
+          {
+            'id': _id(p.key),
+            'title': p.name,
+            'body': '${p.lead.machineName} · ${p.lead.agent.title}',
+            'link': p.link,
+          },
+      ],
+    });
+  }
 
   @override
   Future<void> startWatching(String text, {bool closeAction = false}) async {

@@ -377,11 +377,20 @@ device.
 - No answering from the notification in v1 (the command must be seen).
 - The notification has the app's own sound (`res/raw/pdd_ask.wav`, channel `needs_you_v2`:
   Android fixes a channel's sound once made), not the person's default.
-- Settings › Notifications › "Show asks as floating bubbles" (off by default, Android 11+):
-  an ask floats as a bubble whose expanded view is that agent's full chat. The bubble is its
-  own activity with its own Dart entry (`bubbleMain`): the same data layer, no watch service,
-  no notifications, so the person sees the command and answers there. Asks only; finished and
-  error notices never float. Unverified on a phone: memory and battery cost of the second engine.
+- Settings › Notifications › "Floating project chats" (off by default, Android 11+): while
+  the app is in the background, each project (a folder on a machine) with an agent working or
+  asking floats as an Android bubble, like chat heads. The project touched last is in front
+  (Android orders bubbles by last post, so they are posted oldest first); at most five. A
+  bubble opens that project's chat on the agent the person had open last, or on the one that
+  is asking, with a strip to switch between the project's agents. "Last open" is kept in the
+  prefs (`bubbles.recent`) so the app and the bubble, two Flutter engines, agree. The quiet
+  bubbles sit on the low-importance channel `project_chats`; an ask takes its project's
+  notification id on `needs_you_v2` and rings, and when it is answered the quiet bubble is
+  posted again. A project with no live agent loses its bubble; opening the app takes them all
+  down. The bubble is its own activity with its own Dart entry (`bubbleMain`): the same data
+  layer, no watch service, no notifications, so the person sees the command and answers
+  there. Finished and error notices never float. Unverified on a phone: memory and battery
+  cost of the second engine.
 - Two more switches, both off by default: "reports an error" (herdr-core's `error`
   phase: `<title> reported an error`, never the raw error on the lock screen, withdrawn
   when the agent leaves `error`) and "turn ends" (working, then done or idle). No agent

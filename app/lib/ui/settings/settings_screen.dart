@@ -89,9 +89,10 @@ class SettingsScreen extends StatelessWidget {
                   SwitchListTile(
                     key: const Key('notify-bubbles'),
                     secondary: const Icon(Icons.bubble_chart_outlined),
-                    title: const Text('Show asks as floating bubbles'),
+                    title: const Text('Floating project chats'),
                     subtitle: Text(
-                      'Tap the bubble to open that agent\'s chat over any app. '
+                      'A bubble for each project with an agent running; the one '
+                      'you worked on last is in front. Tap it for the chat over any app. '
                       'Android 11 or newer, and bubbles must be allowed for '
                       'PocketDevDesk in Android settings.',
                       style: TextStyle(color: Tk.muted, fontSize: 12),

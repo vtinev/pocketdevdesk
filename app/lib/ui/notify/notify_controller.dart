@@ -7,6 +7,7 @@ import '../../data/services/cache_store.dart';
 import '../../data/services/notifier.dart';
 import '../../data/wire/agent.dart';
 import 'notify_policy.dart';
+import 'project_bubbles.dart';
 
 /// Settings › Notifications and the watch behind it. While it is on and an agent is
 /// working or needs the person, the app keeps its links open in the background behind
@@ -18,6 +19,7 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
     required this.source,
     required this.prefs,
     this.onIdleInBackground,
+    this.recents,
     this.clock = DateTime.now,
   });
 
@@ -25,6 +27,9 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   final AgentsSource source;
   final PrefStore prefs;
   final VoidCallback? onIdleInBackground;
+
+  /// What the person had open last, for the order of the bubbles.
+  final RecentAgents? recents;
   final DateTime Function() clock;
 
   static const _enabledKey = 'notify.enabled';
@@ -37,7 +42,7 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   bool finished = false;
   bool failures = false;
 
-  /// Asks float over other apps as a bubble with the agent's chat in it.
+  /// Projects with a live agent float over other apps as chat bubbles while the app is behind.
   bool bubbles = false;
 
   /// Why it is off after being turned on: the permission was refused.
@@ -153,17 +158,36 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_apply());
   }
 
+  /// What the bubbles last showed, as keys and leads in order: the same again is not re-posted.
+  String? _bubbleSig;
+
+  Future<void> _syncBubbles({required bool cancelled}) async {
+    final want = enabled && bubbles && !_foreground;
+    final plan = want
+        ? planBubbles(_last, await recents?.read() ?? const {})
+        : const <ProjectBubble>[];
+    final sig = plan.map((b) => '${b.key}>${b.lead.agent.terminal}').join('|');
+    // Taking an ask down takes its bubble with it: post the quiet one again.
+    if (sig == _bubbleSig && !cancelled) return;
+    if (_bubbleSig == null && plan.isEmpty) return;
+    _bubbleSig = plan.isEmpty ? null : sig;
+    await notifier.syncProjects(plan);
+  }
+
   Future<void> _apply() async {
+    var cancelled = false;
     if (enabled) {
       for (final a in _policy.update(_last, clock(), foreground: _foreground)) {
         switch (a) {
           case final Show s:
             await notifier.show(s);
           case Cancel(:final key):
+            cancelled = true;
             await notifier.cancel(key);
         }
       }
     }
+    await _syncBubbles(cancelled: cancelled);
     final watch = enabled && !_foreground && _busy;
     _recheck?.cancel();
     _recheck = null;

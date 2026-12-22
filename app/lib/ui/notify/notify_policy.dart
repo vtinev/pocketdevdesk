@@ -1,5 +1,6 @@
 import '../../data/repositories/agents_repository.dart';
 import '../../data/wire/agent.dart';
+import 'project_bubbles.dart';
 
 sealed class NotifyAction {
   const NotifyAction(this.key);
@@ -14,7 +15,7 @@ class Show extends NotifyAction {
     required this.title,
     required this.body,
     this.link,
-    this.bubble = false,
+    this.bubble,
   });
 
   final String title;
@@ -23,8 +24,9 @@ class Show extends NotifyAction {
   /// Opens that agent's chat (`pocketdevdesk://agent/<machine>/<terminal>[?run=<run>]`).
   final String? link;
 
-  /// An ask: it may float as a bubble holding that agent's chat, if the person allowed it.
-  final bool bubble;
+  /// An ask: it may float as its project's bubble, opening on this agent, if the person
+  /// allowed it. Null for anything that is not an ask.
+  final ProjectBubble? bubble;
 }
 
 class Cancel extends NotifyAction {
@@ -200,7 +202,14 @@ class NotifyPolicy {
           ask.command?.isNotEmpty == true ? ask.command! : ask.subject,
       ].join(' · '),
       link: agentLink(a),
-      bubble: true,
+      bubble: ProjectBubble(
+        key: projectKeyOf(a),
+        machineId: a.machineId,
+        path: projectPathOf(a),
+        name: a.agent.projectName,
+        lead: a,
+        needsYou: true,
+      ),
     );
   }
 }

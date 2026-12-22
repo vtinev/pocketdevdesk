@@ -9,6 +9,7 @@ import 'package:pocketdevdesk/data/wire/agent.dart';
 import 'package:pocketdevdesk/ui/notify/notify_controller.dart';
 import 'package:pocketdevdesk/ui/mods/mods_controller.dart';
 import 'package:pocketdevdesk/ui/notify/notify_policy.dart';
+import 'package:pocketdevdesk/ui/notify/project_bubbles.dart';
 import 'package:pocketdevdesk/ui/settings/settings_screen.dart';
 import 'package:pocketdevdesk/ui/theme/theme_controller.dart';
 
@@ -35,6 +36,13 @@ class FakeNotifier implements Notifier {
 
   @override
   Future<void> cancel(String key) async => log.add('cancel $key');
+
+  final synced = <List<String>>[];
+
+  @override
+  Future<void> syncProjects(List<ProjectBubble> projects) async => synced.add([
+    for (final p in projects) '${p.key}>${p.lead.agent.terminal}',
+  ]);
 
   @override
   Future<void> startWatching(String text, {bool closeAction = false}) async =>

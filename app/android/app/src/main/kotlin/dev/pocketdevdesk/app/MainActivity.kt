@@ -44,6 +44,13 @@ class MainActivity : FlutterActivity() {
         AskNotification.ensureChannel(applicationContext)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.pocketdevdesk/ask_bubble")
             .setMethodCallHandler { call, result ->
+                if (call.method == "sync") {
+                    @Suppress("UNCHECKED_CAST")
+                    val projects = (call.argument<List<Map<String, Any?>>>("projects")) ?: emptyList()
+                    AskNotification.sync(applicationContext, projects)
+                    result.success(null)
+                    return@setMethodCallHandler
+                }
                 if (call.method != "show") {
                     result.notImplemented()
                     return@setMethodCallHandler
