@@ -1,6 +1,6 @@
 /// Must equal the pocketd the APK bundles and the version in pubspec.yaml and pocketd/Cargo.toml.
 /// release-please bumps this line; `tool/check-version.sh` and a test fail if they disagree.
-const appVersion = '0.19.0'; // x-release-please-version
+const appVersion = '0.20.0'; // x-release-please-version
 
 /// `pre.N` in a pre-release build (`--dart-define=PRERELEASE=pre.N`), else empty.
 const _prerelease = String.fromEnvironment('PRERELEASE');

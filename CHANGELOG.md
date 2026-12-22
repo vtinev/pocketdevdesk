@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.20.0](https://github.com/vtinev/pocketdevdesk/compare/v0.19.0...v0.20.0) (2026-12-22)
+
+
+### Features
+
+* **notify:** float a chat bubble per project, newest in front, switch agents inside ([6dff2dd](https://github.com/vtinev/pocketdevdesk/commit/6dff2ddeb80e6e2430614a926a7e476591bbe8d4))
+* **notify:** float asks as bubbles with the chat, and an own sound ([ec9d600](https://github.com/vtinev/pocketdevdesk/commit/ec9d60090e3e802b781c0c289dd08c990ffa5274))
+* **notify:** show the project's logo on its bubble ([f9f5bc7](https://github.com/vtinev/pocketdevdesk/commit/f9f5bc7c7120f5cc2496e7da964215ed28f96cb0))
+
+
+### Fixes
+
+* **notify:** float project bubbles with their own icon ([baffc08](https://github.com/vtinev/pocketdevdesk/commit/baffc087328af45e985277e4ec426dd0073b0d07))
+* **notify:** keep a project's bubble while it has any agent ([27e46fc](https://github.com/vtinev/pocketdevdesk/commit/27e46fc97a441bd5b4a8f9cdf364195a94dffb8d))
+* **notify:** make the ask sound softer, two gentle rising notes ([4be9dbb](https://github.com/vtinev/pocketdevdesk/commit/4be9dbb877a1c0af3c6a1837372f6d6663465685))
+
 ## [0.19.0](https://github.com/vtinev/pocketdevdesk/compare/v0.18.1...v0.19.0) (2026-12-18)
 
 
