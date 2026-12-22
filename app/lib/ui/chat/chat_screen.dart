@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/wire/agent.dart';
@@ -110,7 +111,12 @@ class ChatScreen extends StatelessWidget {
                           _RoundButton(
                             tooltip: 'Back',
                             icon: Icons.arrow_back,
-                            onPressed: () => Navigator.of(context).maybePop(),
+                            // Nothing to pop in a floating bubble: Android collapses it.
+                            onPressed: () async {
+                              if (!await Navigator.of(context).maybePop()) {
+                                await SystemNavigator.pop();
+                              }
+                            },
                           ),
                           const SizedBox(width: Tk.s8),
                           Expanded(
