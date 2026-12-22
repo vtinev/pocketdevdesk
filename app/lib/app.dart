@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'data/models/machine_profile.dart';
 import 'data/services/drafts.dart';
 import 'data/repositories/agents_repository.dart';
+import 'data/wire/agent.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/app_info.dart';
 import 'data/repositories/files_repository.dart';
@@ -43,6 +44,7 @@ import 'ui/mods/mod_page.dart';
 import 'ui/mods/mods_controller.dart';
 import 'ui/notify/notify_controller.dart';
 import 'ui/notify/notify_policy.dart';
+import 'ui/notify/project_bubbles.dart';
 import 'ui/widgets/widget_controller.dart';
 import 'ui/widgets/widget_feed.dart';
 import 'ui/files/files_screen.dart';
@@ -93,6 +95,7 @@ class AppServices {
         notifier: n,
         source: agents,
         prefs: prefs,
+        recents: recents,
         // Nothing busy in the background: the links can close until the next open.
         onIdleInBackground: () {
           machines.pause();
@@ -158,6 +161,7 @@ class AppServices {
   late final LaunchRepository launch;
   late final ProjectInfoRepository projectInfo;
   late final ProjectsViewModel projects;
+  late final RecentAgents recents = RecentAgents(prefs);
   late final ThemeController theme = ThemeController(prefs: prefs);
 
   /// The model the AI features use (summaries, project Q&A); none until chosen.
@@ -850,6 +854,7 @@ class _PocketDevDeskAppState extends State<PocketDevDeskApp> {
 /// Holds an agent's kept chat view model while the chat is open.
 class _ChatRoute extends StatefulWidget {
   const _ChatRoute({
+    super.key,
     required this.services,
     required this.item,
     required this.onNewHere,
@@ -887,6 +892,9 @@ class _ChatRouteState extends State<_ChatRoute> {
     // Not while the route builds: the home list listens.
     final home = widget.services.home, item = widget.item;
     scheduleMicrotask(() => home.markSeen(item));
+    unawaited(
+      widget.services.recents.touch(item.machineId, item.agent.terminal),
+    );
     if (widget.share case final r?) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _takeShare(r));
     }
@@ -971,7 +979,7 @@ class _ChatRouteState extends State<_ChatRoute> {
   );
 }
 
-/// The floating bubble's whole app: waits for the agent of its link, then is its chat.
+/// The floating bubble's whole app: a project's chat, or (an older link) one agent's.
 class _BubbleHome extends StatelessWidget {
   const _BubbleHome({
     required this.services,
@@ -998,7 +1006,15 @@ class _BubbleHome extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<MachineAgent?>(
+  Widget build(BuildContext context) {
+    final p = parseProjectLink(link);
+    if (p != null) {
+      return _ProjectBubble(services: services, link: p, onNewHere: onNewHere);
+    }
+    return _agentBubble();
+  }
+
+  Widget _agentBubble() => FutureBuilder<MachineAgent?>(
     future: _find(),
     builder: (context, snap) {
       if (snap.connectionState != ConnectionState.done) {
@@ -1012,6 +1028,126 @@ class _BubbleHome extends StatelessWidget {
       }
       return _ChatRoute(services: services, item: item, onNewHere: onNewHere);
     },
+  );
+}
+
+/// One project's chat in a bubble: opens on the agent given (else the one touched last), with
+/// a strip to switch to the project's other agents.
+class _ProjectBubble extends StatefulWidget {
+  const _ProjectBubble({
+    required this.services,
+    required this.link,
+    required this.onNewHere,
+  });
+
+  final AppServices services;
+  final ({String machineId, String path, String? terminal}) link;
+  final void Function(String machineId, String folder) onNewHere;
+
+  @override
+  State<_ProjectBubble> createState() => _ProjectBubbleState();
+}
+
+class _ProjectBubbleState extends State<_ProjectBubble> {
+  String? _chosen;
+  Map<String, int> _touched = const {};
+  late final Future<List<MachineAgent>> _first = widget.services.agents.agents
+      .map(_mine)
+      .firstWhere((m) => m.isNotEmpty)
+      .timeout(const Duration(seconds: 20), onTimeout: () => const []);
+
+  @override
+  void initState() {
+    super.initState();
+    _chosen = widget.link.terminal;
+    unawaited(
+      widget.services.recents.read().then((t) {
+        if (mounted) setState(() => _touched = t);
+      }),
+    );
+  }
+
+  List<MachineAgent> _mine(List<MachineAgent> all) => [
+    for (final a in all)
+      if (a.machineId == widget.link.machineId &&
+          a.agent.kind != AgentKind.shell &&
+          projectPathOf(a) == widget.link.path)
+        a,
+  ];
+
+  MachineAgent _pick(List<MachineAgent> mine) {
+    int at(MachineAgent a) =>
+        _touched['${a.machineId}/${a.agent.terminal}'] ?? a.agent.activeMs ?? 0;
+    return mine.firstWhere(
+      (a) => a.agent.terminal == _chosen,
+      orElse: () => mine.reduce((a, b) => at(b) > at(a) ? b : a),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<List<MachineAgent>>(
+    stream: widget.services.agents.agents.map(_mine),
+    builder: (context, live) => FutureBuilder<List<MachineAgent>>(
+      future: _first,
+      builder: (context, first) {
+        final mine = live.data?.isNotEmpty == true
+            ? live.data!
+            : first.data ?? const [];
+        if (mine.isEmpty) {
+          return Scaffold(
+            body: Center(
+              child: Text(
+                first.connectionState == ConnectionState.done
+                    ? 'That project has no agents any more.'
+                    : 'Connecting...',
+              ),
+            ),
+          );
+        }
+        final item = _pick(mine);
+        return Scaffold(
+          body: Column(
+            children: [
+              if (mine.length > 1)
+                SafeArea(
+                  bottom: false,
+                  child: SizedBox(
+                    height: 48,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      children: [
+                        for (final a in mine)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              key: Key('bubble-agent-${a.agent.terminal}'),
+                              label: Text(a.agent.title),
+                              avatar: a.agent.phase == Phase.needsYou
+                                  ? const Icon(Icons.circle, size: 10)
+                                  : null,
+                              selected: a.agent.terminal == item.agent.terminal,
+                              onSelected: (_) =>
+                                  setState(() => _chosen = a.agent.terminal),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: _ChatRoute(
+                  key: ValueKey('${item.machineId}/${item.agent.terminal}'),
+                  services: widget.services,
+                  item: item,
+                  onNewHere: widget.onNewHere,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
   );
 }
 

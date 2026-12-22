@@ -49,7 +49,12 @@ void main() {
     expect(s.key, 'm1/t1');
     expect(s.body, contains('rm -rf build'), reason: 'what it wants, seen');
     expect(s.link, 'pocketdevdesk://agent/m1/t1');
-    expect(s.bubble, isTrue, reason: 'an ask may float; nothing else does');
+    expect(
+      s.bubble?.key,
+      'm1//home/me/proj',
+      reason: 'an ask floats as its project',
+    );
+    expect(s.bubble?.link, contains('agent=t1'));
   });
 
   test('needs_you_without_a_prompt_still_notifies', () {
