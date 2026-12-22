@@ -7,6 +7,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -77,7 +78,9 @@ object AskNotification {
             val id = (p["id"] as? Int) ?: continue
             // An ask on it keeps its ringing notification until it is answered.
             if (mine.any { it.id == id && it.notification.channelId == CHANNEL }) continue
-            post(context, id, PROJECT_CHANNEL, p["title"] as? String ?: "", p["body"] as? String ?: "", p["link"] as? String ?: "", alert = false)
+            // The project's logo, drawn by the app as an adaptive icon; null without one.
+            val logo = (p["logo"] as? ByteArray)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            post(context, id, PROJECT_CHANNEL, p["title"] as? String ?: "", p["body"] as? String ?: "", p["link"] as? String ?: "", alert = false, logo = logo)
         }
     }
 
@@ -88,7 +91,7 @@ object AskNotification {
         return post(context, id, CHANNEL, title, body, link, alert = true)
     }
 
-    private fun post(context: Context, id: Int, channel: String, title: String, body: String, link: String, alert: Boolean): Boolean {
+    private fun post(context: Context, id: Int, channel: String, title: String, body: String, link: String, alert: Boolean, logo: Bitmap? = null): Boolean {
         val uri = Uri.parse(link)
         if (uri.scheme != "pocketdevdesk") return false
         // A tap on the notification itself opens that agent's chat in the app.
@@ -104,7 +107,7 @@ object AskNotification {
             uri
         }
         val shortcutId = "${uri.host}:${uri.path}"
-        val icon = if (uri.host == "project") projectIcon(shortcutId, title) else IconCompat.createWithResource(context, R.mipmap.ic_launcher)
+        val icon = if (uri.host == "project") projectIcon(shortcutId, title, logo) else IconCompat.createWithResource(context, R.mipmap.ic_launcher)
         // Not a bot: Android takes a conversation of bots only for no conversation, and never bubbles it.
         val agent = Person.Builder().setName(title).setKey(shortcutId).setIcon(icon).build()
         ShortcutManagerCompat.pushDynamicShortcut(
@@ -169,8 +172,9 @@ object AskNotification {
         return s.uppercase()
     }
 
-    /** A project's own bubble: its initials on a colour fixed by its key. */
-    private fun projectIcon(key: String, name: String): IconCompat {
+    /** A project's own bubble: its [logo], or its initials on a colour fixed by its key. */
+    private fun projectIcon(key: String, name: String, logo: Bitmap?): IconCompat {
+        if (logo != null) return IconCompat.createWithAdaptiveBitmap(logo)
         // Adaptive: 108 units square, the circle the launcher masks to is the middle 72.
         val size = 216
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)

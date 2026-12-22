@@ -60,6 +60,40 @@ void main() {
         ),
         (icon, icon),
       );
+      // A bubble: the logo, or nothing so the bubble shows the initials.
+      final logo = await paintRowIcon(
+        const ProjectLook(name: 'shop'),
+        AgentKind.claude,
+        card: Tk.raised,
+      );
+      final bubble = (bubbleIconSize * widgetScale).round();
+      expect(
+        await _size(
+          (await paintBubbleIcon(ProjectLook(name: 'shop', logo: logo)))!,
+        ),
+        (bubble, bubble),
+      );
+      const svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>';
+      expect(
+        await _size(
+          (await paintBubbleIcon(
+            ProjectLook(
+              name: 'shop',
+              logo: Uint8List.fromList(svg.codeUnits),
+              logoIsSvg: true,
+            ),
+          ))!,
+        ),
+        (bubble, bubble),
+      );
+      expect(await paintBubbleIcon(const ProjectLook(name: 'shop')), isNull);
+      expect(
+        await paintBubbleIcon(
+          ProjectLook(name: 'x', logo: Uint8List.fromList([1, 2, 3])),
+        ),
+        isNull,
+      );
     });
   });
 }

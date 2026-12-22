@@ -96,6 +96,7 @@ class AppServices {
         source: agents,
         prefs: prefs,
         recents: recents,
+        info: projectInfo,
         // Nothing busy in the background: the links can close until the next open.
         onIdleInBackground: () {
           machines.pause();
