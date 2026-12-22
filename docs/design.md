@@ -391,8 +391,14 @@ device.
   bubbles sit on the silent, default-importance channel `project_chats_v2` (bubbles need
   default importance or more); an ask takes its project's
   notification id on `needs_you_v2` and rings, and when it is answered the quiet bubble is
-  posted again. A bubble stays until the person drags it away, the project has no agent left, or it
-  falls out of the newest five. A floating bubble costs no battery of its own: Android
+  posted again. A quiet bubble that floats has no copy in the shade; an ask keeps its own.
+  Android floats every chat by itself only when the person chose "All conversations can
+  bubble"; under "Selected conversations" each one waits in the shade for a tap. So the app
+  checks that choice when the switch goes on and each time it comes to the front, opens
+  Android's bubble page for the app if it is not "all", shows a "Let every project float"
+  row until it is, and posts the bubbles again once it is. A bubble stays until the person drags it away, the project has no agent left, or it
+  falls out of the newest five. The chat's back arrow in a bubble, with nothing to go back
+  to, collapses the bubble and keeps its chat, as Android's back does. A floating bubble costs no battery of its own: Android
   draws it, and the app runs only while one is open. The bubble is its own activity with its own Dart entry (`bubbleMain`): the same data
   layer, no watch service, no notifications, so the person sees the command and answers
   there. Finished and error notices never float. Unverified on a phone: memory and battery

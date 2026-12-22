@@ -54,6 +54,9 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   /// Projects with an agent float over other apps as chat bubbles.
   bool bubbles = false;
 
+  /// On, but Android floats only the chats the person picks, one tap each.
+  bool bubblesPicked = false;
+
   /// Why it is off after being turned on: the permission was refused.
   String? refused;
 
@@ -98,7 +101,23 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
     notifier.bubbles = bubbles;
     _policy = _newPolicy();
     notifyListeners();
+    await _checkFloat();
   }
+
+  /// Looks again whether every chat floats, and posts them again once they all may.
+  Future<void> _checkFloat() async {
+    final picked = bubbles && !await notifier.allFloat();
+    if (picked == bubblesPicked) return;
+    bubblesPicked = picked;
+    notifyListeners();
+    if (!picked) {
+      _bubbleSig = null;
+      await _syncBubbles(cancelled: true);
+    }
+  }
+
+  /// Android's bubble page, where "All conversations can bubble" is one tap.
+  Future<void> openBubbleSettings() => notifier.openBubbleSettings();
 
   NotifyPolicy _newPolicy() =>
       NotifyPolicy(finished: finished, failures: failures);
@@ -150,6 +169,8 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
     notifier.bubbles = on;
     notifyListeners();
     await prefs.write(_bubblesKey, on ? '1' : '0');
+    await _checkFloat();
+    if (bubblesPicked) await notifier.openBubbleSettings();
   }
 
   Future<void> setFailures(bool on) async {
@@ -164,6 +185,8 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
     final fg = state == AppLifecycleState.resumed;
     if (fg == _foreground) return;
     _foreground = fg;
+    // Back from Android's settings: the person may have let every chat float.
+    if (fg) unawaited(_checkFloat());
     unawaited(_apply());
   }
 

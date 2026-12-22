@@ -14,6 +14,7 @@ import android.graphics.Typeface
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -84,6 +85,30 @@ object AskNotification {
         }
     }
 
+    /**
+     * Whether every chat floats on its own. Android's other choice, "selected conversations",
+     * leaves each one in the shade until the person taps its bubble button.
+     */
+    fun allFloat(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val nm = context.getSystemService(NotificationManager::class.java)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            nm.bubblePreference == NotificationManager.BUBBLE_PREFERENCE_ALL
+        } else {
+            @Suppress("DEPRECATION")
+            nm.areBubblesAllowed()
+        }
+    }
+
+    /** Android's bubble page for this app, where "All conversations can bubble" is one tap. */
+    fun openBubbleSettings(context: Context) {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_BUBBLE_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
     /** False below Android 11, where the caller shows the plain notification. */
     fun show(context: Context, id: Int, title: String, body: String, link: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
@@ -137,7 +162,8 @@ object AskNotification {
         val bubble = NotificationCompat.BubbleMetadata.Builder(bubbleIntent, icon)
             .setDesiredHeight(640)
             .setAutoExpandBubble(false)
-            .setSuppressNotification(false)
+            // A quiet chat that floats needs no copy in the shade; an ask keeps its own.
+            .setSuppressNotification(!alert)
             .build()
         val n = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_crook)

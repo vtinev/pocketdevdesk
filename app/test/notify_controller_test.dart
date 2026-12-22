@@ -40,6 +40,14 @@ class FakeNotifier implements Notifier {
   @override
   Future<void> cancel(String key) async => log.add('cancel $key');
 
+  bool all = true;
+
+  @override
+  Future<bool> allFloat() async => all;
+
+  @override
+  Future<void> openBubbleSettings() async => log.add('bubble settings');
+
   final synced = <List<String>>[];
 
   final syncedLogos = <Map<String, Uint8List>>[];
@@ -344,6 +352,28 @@ void main() {
     expect(info.loads, 1, reason: 'asked once');
     d.dispose();
   });
+
+  test(
+    'bubbles_that_float_only_when_picked_lead_to_android_settings',
+    () async {
+      n.all = false;
+      await c.setEnabled(true);
+      await c.setBubbles(true);
+      expect(c.bubblesPicked, isTrue);
+      expect(n.log, contains('bubble settings'));
+      final a = rests('t1');
+      await feed([a]);
+      final before = n.synced.length;
+      // Back from Android's settings with every chat allowed: posted again to float.
+      n.all = true;
+      c.didChangeAppLifecycleState(AppLifecycleState.paused);
+      c.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await pumpEventQueue();
+      expect(c.bubblesPicked, isFalse);
+      expect(n.synced.length, greaterThan(before));
+      expect(n.synced.last, ['${projectKeyOf(a)}>t1']);
+    },
+  );
 
   test('failures_on_announces_an_error_in_background', () async {
     await c.setEnabled(true);
