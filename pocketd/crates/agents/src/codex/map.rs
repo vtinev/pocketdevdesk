@@ -3,22 +3,27 @@ use crate::{ChatEvent, Mapper, PlanItem, PlanStatus, Role, ToolKind, ToolStatus}
 use serde_json::Value;
 use std::collections::HashMap;
 
-/// The JavaScript double-quoted string literal that follows `marker` in `source`, unescaped.
+/// The JavaScript string literal (double, single or backtick quoted) that follows `marker`
+/// in `source`, unescaped. A template's `${...}` stays as written.
 pub fn js_string_after(source: &str, marker: &str) -> Option<String> {
-    let rest = source[source.find(marker)? + marker.len()..]
-        .trim_start()
-        .strip_prefix('"')?;
+    let rest = &source[source.find(marker)? + marker.len()..];
+    js_literal(rest.trim_start()).map(|(s, _)| s)
+}
+
+/// The string literal at the start of `s`, unescaped, and the text after it.
+fn js_literal(s: &str) -> Option<(String, &str)> {
+    let quote = s.chars().next().filter(|c| matches!(c, '"' | '\'' | '`'))?;
     let mut out = String::new();
-    let mut chars = rest.chars();
-    while let Some(c) = chars.next() {
+    let mut chars = s[1..].char_indices();
+    while let Some((i, c)) = chars.next() {
         match c {
-            '"' => return Some(out),
-            '\\' => match chars.next()? {
+            c if c == quote => return Some((out, &s[1 + i + 1..])),
+            '\\' => match chars.next()?.1 {
                 'n' => out.push('\n'),
                 't' => out.push('\t'),
                 'r' => out.push('\r'),
                 'u' => {
-                    let hex: String = chars.by_ref().take(4).collect();
+                    let hex: String = chars.by_ref().take(4).map(|(_, c)| c).collect();
                     out.push(char::from_u32(u32::from_str_radix(&hex, 16).ok()?)?);
                 }
                 other => out.push(other),
@@ -27,6 +32,68 @@ pub fn js_string_after(source: &str, marker: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// The shell command a Codex exec script runs. Codex often stores a helper that prefixes
+/// a `cd` (`cmd:"cd repo; "+cmd`) and then calls it with the command, itself sometimes after
+/// a stored prefix (`(load('r'))(load('d')+`ls`)`): the call's argument is the command then,
+/// less the parts only known when it runs. A script with neither, such as a poll of a
+/// running command, runs nothing new and shows nothing.
+fn exec_command(input: &str) -> Option<String> {
+    if let Some((cmd, rest)) = input
+        .find("cmd:")
+        .and_then(|i| js_literal(input[i + 4..].trim_start()))
+    {
+        if !rest.trim_start().starts_with('+') {
+            return Some(cmd);
+        }
+    }
+    // Every helper call; a one-word argument (`(load('shot'))('before')`) is a name, not a command.
+    let cmds: Vec<String> = input
+        .match_indices(")(")
+        .map(|(i, _)| literal_parts(&input[i + 2..]))
+        .filter(|cmd| cmd.trim().contains(char::is_whitespace))
+        .collect();
+    (!cmds.is_empty()).then(|| cmds.join("\n"))
+}
+
+/// The string literals of a `+` joined expression such as `load('d')+`ls``, in order.
+fn literal_parts(mut s: &str) -> String {
+    let mut out = String::new();
+    loop {
+        s = s.trim_start();
+        if let Some((lit, rest)) = js_literal(s) {
+            out.push_str(&lit);
+            s = rest;
+        } else {
+            // A name or call such as `load('d')`: skip it, string literals and nesting included.
+            let mut depth = 0usize;
+            loop {
+                match s.chars().next() {
+                    Some('"' | '\'' | '`') => match js_literal(s) {
+                        Some((_, rest)) => s = rest,
+                        None => return out,
+                    },
+                    Some('(') => {
+                        depth += 1;
+                        s = &s[1..];
+                    }
+                    Some(')') if depth > 0 => {
+                        depth -= 1;
+                        s = &s[1..];
+                    }
+                    Some(c) if depth > 0 || c.is_alphanumeric() || "_.$".contains(c) => {
+                        s = &s[c.len_utf8()..];
+                    }
+                    _ => break,
+                }
+            }
+        }
+        match s.trim_start().strip_prefix('+') {
+            Some(rest) => s = rest,
+            None => return out,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -86,7 +153,7 @@ impl CodexMapper {
         let (Some(id), Some(input)) = (p["call_id"].as_str(), p["input"].as_str()) else {
             return Vec::new();
         };
-        let Some(cmd) = js_string_after(input, "cmd:") else {
+        let Some(cmd) = exec_command(input) else {
             return Vec::new();
         };
         let call = if cmd.trim_start().starts_with("apply_patch") {
@@ -128,11 +195,19 @@ impl CodexMapper {
             .iter()
             .find_map(|t| serde_json::from_str::<Value>(t).ok());
         let (output, exit) = match &parsed {
-            Some(v) => (
+            Some(v) if v["output"].is_string() => (
                 v["output"].as_str().unwrap_or_default().to_string(),
                 v["exit_code"].as_i64(),
             ),
-            None => (texts.join("\n"), None),
+            // A helper's own result, such as `[code, "output"]`: its text, not its JSON.
+            Some(Value::Array(a)) => (
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                None,
+            ),
+            _ => (texts.join("\n"), None),
         };
         let failed = exit.is_some_and(|c| c != 0)
             || (call.kind == ToolKind::Edit && !output.contains("Exit code: 0"));
@@ -411,6 +486,69 @@ mod tests {
         assert_eq!(js_string_after(src, "workdir:").as_deref(), Some("/w"));
         assert_eq!(js_string_after(src, "missing:"), None);
         assert_eq!(js_string_after("cmd:\"unterminated", "cmd:"), None);
+    }
+
+    #[test]
+    fn js_string_reads_backtick_and_single_quotes() {
+        assert_eq!(
+            js_string_after("({cmd:`ls ${d} \\` x`})", "cmd:").as_deref(),
+            Some("ls ${d} ` x")
+        );
+        assert_eq!(
+            js_string_after("{cmd:'a\\'b'}", "cmd:").as_deref(),
+            Some("a'b")
+        );
+    }
+
+    #[test]
+    fn a_helper_call_shows_the_command_it_runs() {
+        // Shapes of Codex 0.179 exec scripts (commands neutralised): a backtick command, a
+        // stored helper that prefixes a cd, a call to it, and a call with no `cmd:` at all.
+        assert_eq!(
+            exec_command("text(await tools.exec_command({cmd:`pwd; ls -d ~/w/*`}))\n"),
+            Some("pwd; ls -d ~/w/*".into())
+        );
+        let store = "store('git',`async cmd=>text(await tools.exec_command({cmd:\"cd ~/w; \"+cmd,max_output_tokens:1600}))`);await eval(load('git'))(`git status -sb; head -5 README.md`)\n";
+        assert_eq!(
+            exec_command(store),
+            Some("git status -sb; head -5 README.md".into())
+        );
+        assert_eq!(
+            exec_command("await eval(load('r'))(`sed -n '8,22p' AGENTS.md`)\n"),
+            Some("sed -n '8,22p' AGENTS.md".into())
+        );
+        assert_eq!(
+            exec_command("await eval(load(\"c\"))(load('d')+`head -c 700 a.json`)"),
+            Some("head -c 700 a.json".into())
+        );
+        assert_eq!(
+            exec_command("await eval(load('r'))(`ls -la`)\nawait eval(load(\"shot\"))(\"before\")"),
+            Some("ls -la".into())
+        );
+        assert_eq!(
+            exec_command("text(await tools.write_stdin({session_id:7,chars:\"\"}))"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_helper_result_shows_its_text() {
+        let mut m = CodexMapper::new();
+        let call = serde_json::json!({"type": "response_item", "payload": {"type": "custom_tool_call",
+            "name": "exec", "call_id": "c1", "input": "await eval(load('r'))(`ls -a`)"}});
+        let out = serde_json::json!({"type": "response_item", "payload": {"type": "custom_tool_call_output",
+            "call_id": "c1", "output": [{"type": "input_text", "text": "Script completed\nWall time 5.5 seconds\nOutput:\n"},
+            {"type": "input_text", "text": "[127,\"a.txt\\nb.txt\"]"}]}});
+        m.map_line(&call.to_string());
+        match &m.map_line(&out.to_string())[..] {
+            [ChatEvent::Tool {
+                title, output_tail, ..
+            }] => {
+                assert_eq!(title, "ls -a");
+                assert_eq!(output_tail.as_deref(), Some("a.txt\nb.txt"));
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
