@@ -100,6 +100,18 @@ class SettingsScreen extends StatelessWidget {
                     value: n.bubbles,
                     onChanged: n.enabled ? n.setBubbles : null,
                   ),
+                  if (n.enabled && n.bubbles && n.bubblesPicked)
+                    ListTile(
+                      key: const Key('notify-bubbles-all'),
+                      leading: Icon(Icons.open_in_new, color: Tk.accent),
+                      title: const Text('Let every project float'),
+                      subtitle: Text(
+                        'Android floats only the chats you pick, one tap each. '
+                        'Choose "All conversations can bubble".',
+                        style: TextStyle(color: Tk.muted, fontSize: 12),
+                      ),
+                      onTap: n.openBubbleSettings,
+                    ),
                   SwitchListTile(
                     key: const Key('notify-failures'),
                     secondary: const Icon(Icons.error_outline),

@@ -51,6 +51,15 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                     return@setMethodCallHandler
                 }
+                if (call.method == "allFloat") {
+                    result.success(AskNotification.allFloat(applicationContext))
+                    return@setMethodCallHandler
+                }
+                if (call.method == "openBubbleSettings") {
+                    AskNotification.openBubbleSettings(this)
+                    result.success(null)
+                    return@setMethodCallHandler
+                }
                 if (call.method != "show") {
                     result.notImplemented()
                     return@setMethodCallHandler

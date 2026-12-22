@@ -19,6 +19,12 @@ abstract interface class Notifier {
   /// Whether projects float as chat bubbles (Android 11+; the person also allows it in Android).
   set bubbles(bool on);
 
+  /// Whether Android floats every chat by itself, not only the ones the person picks.
+  Future<bool> allFloat();
+
+  /// Android's bubble settings for this app, to let every chat float.
+  Future<void> openBubbleSettings();
+
   /// The floating chat heads: exactly [projects], newest first. Others are taken down.
   /// Quiet; an ask rings through [show] and keeps its bubble until it is answered.
   Future<void> syncProjects(
@@ -185,6 +191,14 @@ class AndroidNotifier implements Notifier {
     if (_asked.remove(key) case final id?) await _plugin.cancel(id: id);
     await _plugin.cancel(id: _id(key));
   }
+
+  @override
+  Future<bool> allFloat() async =>
+      await _bubbleChannel.invokeMethod<bool>('allFloat') ?? false;
+
+  @override
+  Future<void> openBubbleSettings() =>
+      _bubbleChannel.invokeMethod<void>('openBubbleSettings');
 
   @override
   Future<void> syncProjects(
