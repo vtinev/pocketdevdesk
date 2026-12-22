@@ -55,7 +55,7 @@ object AskNotification {
         nm.deleteNotificationChannel(OLD_PROJECT_CHANNEL)
         if (nm.getNotificationChannel(PROJECT_CHANNEL) != null) return
         val channel = NotificationChannel(PROJECT_CHANNEL, "Floating project chats", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "A bubble for each project with an agent working, while the app is in the background."
+            description = "A bubble for each project with an agent, over other apps."
             setSound(null, null)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)
         }
@@ -71,7 +71,7 @@ object AskNotification {
         val mine = nm.activeNotifications.filter {
             it.notification.channelId == PROJECT_CHANNEL || it.notification.channelId == CHANNEL
         }
-        // Taken down: a project with no live agent left.
+        // Taken down: a project with no agent left, or pushed out of the newest five.
         mine.filter { it.id !in ids && it.notification.channelId == PROJECT_CHANNEL }.forEach { nm.cancel(it.id) }
         for (p in projects) {
             val id = (p["id"] as? Int) ?: continue

@@ -22,15 +22,16 @@ void main() {
   );
 
   group('planBubbles', () {
-    test('one_bubble_per_project_with_a_live_agent', () {
+    test('one_bubble_per_project_with_an_agent_idle_or_not', () {
       final plan = planBubbles([
         a('t1'),
         a('t2', phase: Phase.needsYou),
         a('t3', cwd: '/p/two', phase: Phase.idle),
         a('t4', cwd: '/p/three', kind: AgentKind.shell),
       ], {});
-      expect(plan.map((b) => b.path), ['/p/one']);
-      expect(plan.single.needsYou, isTrue);
+      expect(plan.map((b) => b.path).toSet(), {'/p/one', '/p/two'});
+      expect(plan.firstWhere((b) => b.path == '/p/one').needsYou, isTrue);
+      expect(plan.firstWhere((b) => b.path == '/p/two').needsYou, isFalse);
     });
 
     test('the_project_touched_last_is_first', () {
@@ -53,7 +54,7 @@ void main() {
       expect(plan.single.lead.agent.terminal, 't1');
     });
 
-    test('capped_and_stale_agents_do_not_count', () {
+    test('capped_and_an_offline_machine_keeps_its_bubble', () {
       final many = [for (var i = 0; i < 8; i++) a('t$i', cwd: '/p/$i')];
       expect(planBubbles(many, {}), hasLength(5));
       expect(planBubbles(many, {}, max: 2), hasLength(2));
@@ -62,7 +63,7 @@ void main() {
         agent('t1', phase: Phase.working),
         stale: true,
       );
-      expect(planBubbles([stale], {}), isEmpty);
+      expect(planBubbles([stale], {}), hasLength(1));
     });
 
     test('the_same_folder_on_two_machines_is_two_projects', () {
@@ -136,7 +137,13 @@ void main() {
       expect(n.synced, hasLength(1));
     });
 
-    test('a_project_with_no_live_agent_is_taken_down', () async {
+    test('an_idle_project_keeps_its_bubble', () async {
+      await feed([a('t1')]);
+      await feed([a('t1', phase: Phase.idle)]);
+      expect(n.synced.last, ['m1//p/one>t1']);
+    });
+
+    test('a_project_with_no_agent_left_is_taken_down', () async {
       await feed([a('t1')]);
       await feed([]);
       expect(n.synced.last, isEmpty);
