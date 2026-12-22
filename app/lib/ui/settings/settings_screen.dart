@@ -87,6 +87,19 @@ class SettingsScreen extends StatelessWidget {
                     onChanged: n.enabled ? n.setFinished : null,
                   ),
                   SwitchListTile(
+                    key: const Key('notify-bubbles'),
+                    secondary: const Icon(Icons.bubble_chart_outlined),
+                    title: const Text('Show asks as floating bubbles'),
+                    subtitle: Text(
+                      'Tap the bubble to open that agent\'s chat over any app. '
+                      'Android 11 or newer, and bubbles must be allowed for '
+                      'PocketDevDesk in Android settings.',
+                      style: TextStyle(color: Tk.muted, fontSize: 12),
+                    ),
+                    value: n.bubbles,
+                    onChanged: n.enabled ? n.setBubbles : null,
+                  ),
+                  SwitchListTile(
                     key: const Key('notify-failures'),
                     secondary: const Icon(Icons.error_outline),
                     title: const Text('When an agent reports an error'),

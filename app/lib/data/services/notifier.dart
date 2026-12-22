@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart'
     hide NotificationVisibility;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -13,6 +14,9 @@ abstract interface class Notifier {
   Future<bool> requestPermission();
   Future<void> show(Show s);
   Future<void> cancel(String key);
+
+  /// Whether an ask may float as a bubble (Android 11+; the person also allows it in Android).
+  set bubbles(bool on);
 
   /// Starts, or updates, the quiet service that keeps links open ("Watching N agents",
   /// "Preview open: ..."). With [closeAction] its notification has a Close button whose
@@ -67,13 +71,15 @@ class AndroidNotifier implements Notifier {
   /// hidden" stands in for it.
   @visibleForTesting
   static const asks = AndroidNotificationDetails(
-    'needs_you',
+    // v2: Android fixes a channel's sound once it exists, so the app's own sound is a new channel.
+    'needs_you_v2',
     'An agent needs you',
     channelDescription:
         'When an agent asks something, and when one finishes if '
         'you turned that on.',
     importance: Importance.high,
     priority: Priority.high,
+    sound: RawResourceAndroidNotificationSound('pdd_ask'),
     category: AndroidNotificationCategory.message,
     visibility: NotificationVisibility.private,
   );
@@ -108,6 +114,12 @@ class AndroidNotifier implements Notifier {
     FlutterForegroundTask.addTaskDataCallback((Object data) {
       if (data == _closeId) _closes.add(null);
     });
+    // The first channel used the system's sound; nothing of it is kept.
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.deleteNotificationChannel(channelId: 'needs_you');
     final launch = await _plugin.getNotificationAppLaunchDetails();
     return launch?.didNotificationLaunchApp == true
         ? launch?.notificationResponse?.payload
@@ -125,14 +137,33 @@ class AndroidNotifier implements Notifier {
     return await android?.requestNotificationsPermission() ?? false;
   }
 
+  bool _bubbles = false;
+
   @override
-  Future<void> show(Show s) => _plugin.show(
-    id: _id(s.key),
-    title: s.title,
-    body: s.body,
-    notificationDetails: const NotificationDetails(android: asks),
-    payload: s.link,
-  );
+  set bubbles(bool on) => _bubbles = on;
+
+  static const _bubbleChannel = MethodChannel('dev.pocketdevdesk/ask_bubble');
+
+  @override
+  Future<void> show(Show s) async {
+    if (_bubbles && s.bubble && s.link != null) {
+      // False below Android 11: the plain notification then.
+      final done = await _bubbleChannel.invokeMethod<bool>('show', {
+        'id': _id(s.key),
+        'title': s.title,
+        'body': s.body,
+        'link': s.link,
+      });
+      if (done == true) return;
+    }
+    await _plugin.show(
+      id: _id(s.key),
+      title: s.title,
+      body: s.body,
+      notificationDetails: const NotificationDetails(android: asks),
+      payload: s.link,
+    );
+  }
 
   @override
   Future<void> cancel(String key) => _plugin.cancel(id: _id(key));

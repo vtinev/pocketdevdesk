@@ -328,9 +328,12 @@ String connectKey(MachineProfile m) => jsonEncode(
 );
 
 class PocketDevDeskApp extends StatefulWidget {
-  const PocketDevDeskApp({super.key, required this.services});
+  const PocketDevDeskApp({super.key, required this.services, this.bubbleLink});
 
   final AppServices services;
+
+  /// Set in the floating bubble: the agent link it shows, and nothing else.
+  final String? bubbleLink;
 
   @override
   State<PocketDevDeskApp> createState() => _PocketDevDeskAppState();
@@ -743,88 +746,103 @@ class _PocketDevDeskAppState extends State<PocketDevDeskApp> {
           child: child!,
         );
       },
-      home: ToastHost(
-        toasts: services.toasts,
-        // The mod button in the bottom bar comes and goes with the mod settings.
-        child: ListenableBuilder(
-          listenable: services.mods,
-          builder: (context, _) => Tabs(
-            extra: switch (services.mods.tab) {
-              final t? => (
-                icon: modIcon(t.icon),
-                label: t.title,
-                onTap: () => _openTab(t),
-              ),
-              null => null,
-            },
-            // Builder: `context` above is outside the MaterialApp's Navigator.
-            agents: Builder(
-              builder: (context) => HomeScreen(
-                viewModel: services.home,
-                onOpen: (item) => _openChat(context, item),
-                onHold: (item) => showSessionSheet(
-                  context,
-                  item: item,
-                  home: services.home,
-                  backend: services.chats,
-                  ai: services.ai,
-                  toasts: services.toasts,
-                  aiService: services.aiService,
+      home: widget.bubbleLink != null
+          ? ToastHost(
+              toasts: services.toasts,
+              child: _BubbleHome(
+                services: services,
+                link: widget.bubbleLink!,
+                onNewHere: (_, _) => services.toasts.show(
+                  'Open PocketDevDesk to start a session here.',
                 ),
-                onOpenScreen: (item) => _openScreen(context, item),
-                onNew: () => _newAgent(context),
-                top: HomeStrips(controller: services.mods),
-                info: services.projectInfo,
               ),
-            ),
-            projects: Builder(
-              builder: (context) => ProjectsScreen(
-                viewModel: services.projects,
-                info: services.projectInfo,
-                onOpenAgent: (item) => _openChat(context, item),
-                onFiles: (p) => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => FilesScreen(
-                      files: services.files,
-                      machineId: p.machineId,
-                      machineName: p.machineName,
-                      path: p.path,
+            )
+          : ToastHost(
+              toasts: services.toasts,
+              // The mod button in the bottom bar comes and goes with the mod settings.
+              child: ListenableBuilder(
+                listenable: services.mods,
+                builder: (context, _) => Tabs(
+                  extra: switch (services.mods.tab) {
+                    final t? => (
+                      icon: modIcon(t.icon),
+                      label: t.title,
+                      onTap: () => _openTab(t),
+                    ),
+                    null => null,
+                  },
+                  // Builder: `context` above is outside the MaterialApp's Navigator.
+                  agents: Builder(
+                    builder: (context) => HomeScreen(
+                      viewModel: services.home,
+                      onOpen: (item) => _openChat(context, item),
+                      onHold: (item) => showSessionSheet(
+                        context,
+                        item: item,
+                        home: services.home,
+                        backend: services.chats,
+                        ai: services.ai,
+                        toasts: services.toasts,
+                        aiService: services.aiService,
+                      ),
+                      onOpenScreen: (item) => _openScreen(context, item),
+                      onNew: () => _newAgent(context),
+                      top: HomeStrips(controller: services.mods),
+                      info: services.projectInfo,
                     ),
                   ),
+                  projects: Builder(
+                    builder: (context) => ProjectsScreen(
+                      viewModel: services.projects,
+                      info: services.projectInfo,
+                      onOpenAgent: (item) => _openChat(context, item),
+                      onFiles: (p) => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => FilesScreen(
+                            files: services.files,
+                            machineId: p.machineId,
+                            machineName: p.machineName,
+                            path: p.path,
+                          ),
+                        ),
+                      ),
+                      files: services.files,
+                      toasts: services.toasts,
+                      machines: () => [
+                        for (final m in services.machines.machines)
+                          (m.id, m.name),
+                      ],
+                      onNewAgent: (p) => _newAgent(
+                        context,
+                        machineId: p.machineId,
+                        folder: p.path,
+                      ),
+                      onAddMachine: () => openMachineForm(
+                        context,
+                        services.machines,
+                        toasts: services.toasts,
+                      ),
+                      ai: services.ai,
+                      aiService: services.aiService,
+                    ),
+                  ),
+                  machines: MachinesScreen(
+                    repository: services.machines,
+                    toasts: services.toasts,
+                  ),
+                  settings: SettingsScreen(
+                    theme: services.theme,
+                    mods: services.mods,
+                    updates: services.updates,
+                    notify: services.notify,
+                    ai: services.ai,
+                    localAi: services.localAi,
+                    openAi: services.aiService.openAi,
+                  ),
+                  settingsDot: services.updateDot,
                 ),
-                files: services.files,
-                toasts: services.toasts,
-                machines: () => [
-                  for (final m in services.machines.machines) (m.id, m.name),
-                ],
-                onNewAgent: (p) =>
-                    _newAgent(context, machineId: p.machineId, folder: p.path),
-                onAddMachine: () => openMachineForm(
-                  context,
-                  services.machines,
-                  toasts: services.toasts,
-                ),
-                ai: services.ai,
-                aiService: services.aiService,
               ),
             ),
-            machines: MachinesScreen(
-              repository: services.machines,
-              toasts: services.toasts,
-            ),
-            settings: SettingsScreen(
-              theme: services.theme,
-              mods: services.mods,
-              updates: services.updates,
-              notify: services.notify,
-              ai: services.ai,
-              localAi: services.localAi,
-              openAi: services.aiService.openAi,
-            ),
-            settingsDot: services.updateDot,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -949,6 +967,50 @@ class _ChatRouteState extends State<_ChatRoute> {
           toasts: widget.services.toasts,
         ),
       );
+    },
+  );
+}
+
+/// The floating bubble's whole app: waits for the agent of its link, then is its chat.
+class _BubbleHome extends StatelessWidget {
+  const _BubbleHome({
+    required this.services,
+    required this.link,
+    required this.onNewHere,
+  });
+
+  final AppServices services;
+  final String link;
+  final void Function(String machineId, String folder) onNewHere;
+
+  Future<MachineAgent?> _find() async {
+    final t = parseAgentLink(link);
+    if (t == null) return null;
+    return services.agents.agents
+        .map(
+          (all) => all.where(
+            (a) => a.machineId == t.machineId && a.agent.terminal == t.terminal,
+          ),
+        )
+        .firstWhere((m) => m.isNotEmpty)
+        .timeout(const Duration(seconds: 20), onTimeout: () => const [])
+        .then((m) => m.firstOrNull);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<MachineAgent?>(
+    future: _find(),
+    builder: (context, snap) {
+      if (snap.connectionState != ConnectionState.done) {
+        return const Scaffold(body: Center(child: Text('Connecting...')));
+      }
+      final item = snap.data;
+      if (item == null) {
+        return const Scaffold(
+          body: Center(child: Text("That agent isn't there any more.")),
+        );
+      }
+      return _ChatRoute(services: services, item: item, onNewHere: onNewHere);
     },
   );
 }

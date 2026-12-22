@@ -9,13 +9,22 @@ sealed class NotifyAction {
 }
 
 class Show extends NotifyAction {
-  const Show(super.key, {required this.title, required this.body, this.link});
+  const Show(
+    super.key, {
+    required this.title,
+    required this.body,
+    this.link,
+    this.bubble = false,
+  });
 
   final String title;
   final String body;
 
   /// Opens that agent's chat (`pocketdevdesk://agent/<machine>/<terminal>[?run=<run>]`).
   final String? link;
+
+  /// An ask: it may float as a bubble holding that agent's chat, if the person allowed it.
+  final bool bubble;
 }
 
 class Cancel extends NotifyAction {
@@ -191,6 +200,7 @@ class NotifyPolicy {
           ask.command?.isNotEmpty == true ? ask.command! : ask.subject,
       ].join(' · '),
       link: agentLink(a),
+      bubble: true,
     );
   }
 }
