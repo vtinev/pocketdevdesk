@@ -123,6 +123,18 @@ fn the_logo_search_prefers_svg_and_finds_monorepo_layouts() {
 }
 
 #[test]
+fn a_big_png_beats_a_favicon_ico() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("p");
+    fs::create_dir_all(p.join("public")).unwrap();
+    fs::write(p.join("public/favicon.ico"), b"ico").unwrap();
+    fs::write(p.join("public/icon-512.png"), b"\x89PNGbig").unwrap();
+    let (_hc, mut phone) = phone(dir.path());
+    let r = phone.call("project.info", json!({"path": p}));
+    assert_eq!(r["result"]["logo_name"], "public/icon-512.png", "{r}");
+}
+
+#[test]
 fn android_launcher_icons_are_found() {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("p");
