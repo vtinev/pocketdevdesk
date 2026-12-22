@@ -21,7 +21,10 @@ abstract interface class Notifier {
 
   /// The floating chat heads: exactly [projects], newest first. Others are taken down.
   /// Quiet; an ask rings through [show] and keeps its bubble until it is answered.
-  Future<void> syncProjects(List<ProjectBubble> projects);
+  Future<void> syncProjects(
+    List<ProjectBubble> projects, {
+    Map<String, Uint8List> logos = const {},
+  });
 
   /// Starts, or updates, the quiet service that keeps links open ("Watching N agents",
   /// "Preview open: ..."). With [closeAction] its notification has a Close button whose
@@ -184,7 +187,10 @@ class AndroidNotifier implements Notifier {
   }
 
   @override
-  Future<void> syncProjects(List<ProjectBubble> projects) async {
+  Future<void> syncProjects(
+    List<ProjectBubble> projects, {
+    Map<String, Uint8List> logos = const {},
+  }) async {
     if (!_bubbles && projects.isNotEmpty) return;
     // Oldest first: Android puts the one posted last in front.
     await _bubbleChannel.invokeMethod<void>('sync', {
@@ -195,6 +201,7 @@ class AndroidNotifier implements Notifier {
             'title': p.name,
             'body': '${p.lead.machineName} · ${p.lead.agent.title}',
             'link': p.link,
+            'logo': logos[p.key],
           },
       ],
     });

@@ -85,6 +85,82 @@ class ProjectLook {
   final bool logoIsSvg;
 }
 
+/// A project's logo decoded for drawing [size] dp wide; both null without one, or when
+/// it does not decode (the initial then, as in the app).
+Future<({ui.Image? bitmap, PictureInfo? svg})> _loadLogo(
+  ProjectLook project,
+  double size,
+) async {
+  final logo = project.logo;
+  if (logo != null) {
+    try {
+      if (project.logoIsSvg) {
+        return (
+          bitmap: null,
+          svg: await vg.loadPicture(SvgBytesLoader(logo), null),
+        );
+      }
+      final codec = await ui.instantiateImageCodec(
+        logo,
+        targetWidth: (size * widgetScale).round(),
+      );
+      return (bitmap: (await codec.getNextFrame()).image, svg: null);
+    } on Object {
+      // Does not decode: drawn as having none.
+    }
+  }
+  return (bitmap: null, svg: null);
+}
+
+/// Fills [rect] with the logo, cropped to it.
+void _drawLogo(Canvas c, Rect rect, ui.Image? bitmap, PictureInfo? svg) {
+  if (bitmap != null) {
+    final src = Rect.fromLTWH(
+      0,
+      0,
+      bitmap.width.toDouble(),
+      bitmap.height.toDouble(),
+    );
+    c.drawImageRect(
+      bitmap,
+      src,
+      rect,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  } else if (svg != null) {
+    final s = math.max(
+      rect.width / svg.size.width,
+      rect.height / svg.size.height,
+    );
+    c
+      ..save()
+      ..clipRect(rect)
+      ..translate(rect.left, rect.top)
+      ..scale(s)
+      ..drawPicture(svg.picture)
+      ..restore();
+  }
+}
+
+/// Size of a bubble icon, in dp: an adaptive icon, whose middle two thirds show in
+/// the circle Android masks it to.
+const bubbleIconSize = 72.0;
+
+/// A project's bubble icon: its logo filling the circle, on the app's ground. Null
+/// without a logo that decodes: the bubble then shows the project's initials.
+Future<Uint8List?> paintBubbleIcon(ProjectLook project) async {
+  const shown = bubbleIconSize * 2 / 3, inset = (bubbleIconSize - shown) / 2;
+  final (:bitmap, :svg) = await _loadLogo(project, shown);
+  if (bitmap == null && svg == null) return null;
+  final png = await _png(bubbleIconSize, bubbleIconSize, (c) {
+    c.drawColor(Tk.sheet, BlendMode.src);
+    _drawLogo(c, const Rect.fromLTWH(inset, inset, shown, shown), bitmap, svg);
+  });
+  bitmap?.dispose();
+  svg?.picture.dispose();
+  return png;
+}
+
 /// Size of a row icon, in dp: the project tile and the agent badge over its corner.
 const rowIconSize = 30.0;
 
@@ -99,24 +175,7 @@ Future<Uint8List> paintRowIcon(
   final provider = await _svgAsset(
     ProviderLogo.assetFor(kind).split('/').last.replaceAll('.svg', ''),
   );
-  ui.Image? bitmap;
-  PictureInfo? svg;
-  final logo = project.logo;
-  if (logo != null) {
-    try {
-      if (project.logoIsSvg) {
-        svg = await vg.loadPicture(SvgBytesLoader(logo), null);
-      } else {
-        final codec = await ui.instantiateImageCodec(
-          logo,
-          targetWidth: (tile * widgetScale).round(),
-        );
-        bitmap = (await codec.getNextFrame()).image;
-      }
-    } on Object {
-      // A logo that does not decode: the initial, as in the app.
-    }
-  }
+  final (:bitmap, :svg) = await _loadLogo(project, tile);
   final png = await _png(rowIconSize, rowIconSize, (c) {
     final r = RRect.fromRectAndRadius(
       const Rect.fromLTWH(0, 0, tile, tile),
@@ -125,23 +184,8 @@ Future<Uint8List> paintRowIcon(
     c.save();
     c.clipRRect(r);
     c.drawRect(r.outerRect, Paint()..color = Tk.sheet);
-    if (bitmap != null) {
-      final src = Rect.fromLTWH(
-        0,
-        0,
-        bitmap.width.toDouble(),
-        bitmap.height.toDouble(),
-      );
-      c.drawImageRect(
-        bitmap,
-        src,
-        r.outerRect,
-        Paint()..filterQuality = FilterQuality.medium,
-      );
-    } else if (svg != null) {
-      final s = math.max(tile / svg.size.width, tile / svg.size.height);
-      c.scale(s);
-      c.drawPicture(svg.picture);
+    if (bitmap != null || svg != null) {
+      _drawLogo(c, r.outerRect, bitmap, svg);
     } else {
       final name = project.name;
       _text(

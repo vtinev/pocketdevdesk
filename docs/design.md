@@ -380,8 +380,9 @@ device.
 - Settings › Notifications › "Floating project chats" (off by default, Android 11+): each
   project (a folder on a machine) with an agent, idle ones and ones on a machine that is
   offline for now included, floats as an Android bubble over any app, and the person can
-  drag it anywhere, like chat heads, with its own icon (its initials on a
-  muted colour fixed by the project). They are posted while the app is open: Android floats
+  drag it anywhere, like chat heads, with its own icon (the project's logo,
+  drawn by the app as an adaptive icon, or its initials on a muted colour fixed by the
+  project until a logo is known). They are posted while the app is open: Android floats
   only what a foreground app posts, and a bubble then stays afloat once the app is behind. The project touched last is in front
   (Android orders bubbles by last post, so they are posted oldest first); at most five. A
   bubble opens that project's chat on the agent the person had open last, or on the one that

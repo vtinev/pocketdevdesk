@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
 import '../../data/repositories/agents_repository.dart';
+import '../../data/repositories/project_info_repository.dart';
 import '../../data/services/cache_store.dart';
 import '../../data/services/notifier.dart';
 import '../../data/wire/agent.dart';
+import '../widgets/widget_painter.dart';
 import 'notify_policy.dart';
 import 'project_bubbles.dart';
 
@@ -20,6 +23,8 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
     required this.prefs,
     this.onIdleInBackground,
     this.recents,
+    this.info,
+    this.paintLogo = paintBubbleIcon,
     this.clock = DateTime.now,
   });
 
@@ -30,6 +35,10 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// What the person had open last, for the order of the bubbles.
   final RecentAgents? recents;
+
+  /// Project logos for the bubbles; initials without it.
+  final ProjectInfoBackend? info;
+  final Future<Uint8List?> Function(ProjectLook) paintLogo;
   final DateTime Function() clock;
 
   static const _enabledKey = 'notify.enabled';
@@ -168,12 +177,47 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
     final plan = want
         ? planBubbles(_last, await recents?.read() ?? const {})
         : const <ProjectBubble>[];
-    final sig = plan.map((b) => '${b.key}>${b.lead.agent.terminal}').join('|');
+    final logos = <String, Uint8List>{};
+    for (final b in plan) {
+      if (await _logo(b) case final l?) logos[b.key] = l;
+    }
+    final sig = plan
+        .map((b) => '${b.key}>${b.lead.agent.terminal}>${logos[b.key]?.length}')
+        .join('|');
     // Taking an ask down takes its bubble with it: post the quiet one again.
     if (sig == _bubbleSig && !cancelled) return;
     if (_bubbleSig == null && plan.isEmpty) return;
     _bubbleSig = plan.isEmpty ? null : sig;
-    await notifier.syncProjects(plan);
+    await notifier.syncProjects(plan, logos: logos);
+  }
+
+  /// Per project, the logo last drawn and its icon.
+  final _icons = <String, (Uint8List, Uint8List?)>{};
+  final _asked = <String>{};
+
+  Future<Uint8List?> _logo(ProjectBubble b) async {
+    final logo = info?.cached(b.machineId, b.path)?.logo;
+    if (logo == null) {
+      if (info != null && _asked.add(b.key)) {
+        // Not known yet: ask once, and post again with the logo when it comes.
+        unawaited(
+          info!.load(b.machineId, b.path).then((got) {
+            if (got?.logo != null) unawaited(_syncBubbles(cancelled: false));
+          }, onError: (Object _) {}),
+        );
+      }
+      return null;
+    }
+    final had = _icons[b.key];
+    if (had != null && identical(had.$1, logo)) return had.$2;
+    final look = ProjectLook(
+      name: b.name,
+      logo: logo,
+      logoIsSvg: info!.cached(b.machineId, b.path)?.logoIsSvg ?? false,
+    );
+    final icon = await paintLogo(look);
+    _icons[b.key] = (logo, icon);
+    return icon;
   }
 
   Future<void> _apply() async {

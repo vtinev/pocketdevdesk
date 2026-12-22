@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdevdesk/data/repositories/agents_repository.dart';
+import 'package:pocketdevdesk/data/repositories/project_info_repository.dart';
 import 'package:pocketdevdesk/data/services/notifier.dart';
 import 'package:pocketdevdesk/data/wire/agent.dart';
+import 'package:pocketdevdesk/data/wire/project_info.dart';
 import 'package:pocketdevdesk/ui/notify/notify_controller.dart';
 import 'package:pocketdevdesk/ui/mods/mods_controller.dart';
 import 'package:pocketdevdesk/ui/notify/notify_policy.dart';
@@ -39,10 +42,16 @@ class FakeNotifier implements Notifier {
 
   final synced = <List<String>>[];
 
+  final syncedLogos = <Map<String, Uint8List>>[];
+
   @override
-  Future<void> syncProjects(List<ProjectBubble> projects) async => synced.add([
-    for (final p in projects) '${p.key}>${p.lead.agent.terminal}',
-  ]);
+  Future<void> syncProjects(
+    List<ProjectBubble> projects, {
+    Map<String, Uint8List> logos = const {},
+  }) async {
+    syncedLogos.add(logos);
+    synced.add([for (final p in projects) '${p.key}>${p.lead.agent.terminal}']);
+  }
 
   @override
   Future<void> startWatching(String text, {bool closeAction = false}) async =>
@@ -56,6 +65,25 @@ class FakeNotifier implements Notifier {
 
   @override
   Future<void> askBatteryExemption() async => log.add('battery');
+}
+
+/// Knows no logo until one is loaded.
+class LaterInfo implements ProjectInfoBackend {
+  final _known = <String, ProjectInfo>{};
+  var loads = 0;
+  @override
+  ProjectInfo? cached(String machineId, String path) => _known[path];
+  @override
+  Future<ProjectInfo?> load(String machineId, String path) async {
+    loads++;
+    return _known[path] = ProjectInfo(
+      logo: Uint8List.fromList([1, 2, 3]),
+      logoName: 'logo.png',
+    );
+  }
+
+  @override
+  Stream<String> get machineReady => const Stream.empty();
 }
 
 class StreamSource extends FakeSource {
@@ -288,6 +316,34 @@ void main() {
       expect(fresh.bubbles, isTrue, reason: 'a restart keeps floating asks');
     },
   );
+
+  test('a_bubble_gets_its_project_logo_once_it_is_known', () async {
+    final info = LaterInfo();
+    final painted = <String>[];
+    final d = NotifyController(
+      notifier: n,
+      source: src,
+      prefs: prefs,
+      info: info,
+      paintLogo: (p) async {
+        painted.add(p.name);
+        return Uint8List.fromList([9]);
+      },
+    );
+    await d.load();
+    d.start();
+    await d.setEnabled(true);
+    await d.setBubbles(true);
+    final a = rests('t1');
+    await feed([a]);
+    final key = projectKeyOf(a);
+    expect(n.syncedLogos.first, isEmpty, reason: 'initials until it is known');
+    expect(n.syncedLogos.last[key], [9], reason: 'posted again with it');
+    await feed([a]);
+    expect(painted, hasLength(1), reason: 'drawn once per logo');
+    expect(info.loads, 1, reason: 'asked once');
+    d.dispose();
+  });
 
   test('failures_on_announces_an_error_in_background', () async {
     await c.setEnabled(true);
