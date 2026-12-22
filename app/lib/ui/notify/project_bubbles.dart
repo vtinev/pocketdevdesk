@@ -4,7 +4,7 @@ import '../../data/repositories/agents_repository.dart';
 import '../../data/services/cache_store.dart';
 import '../../data/wire/agent.dart';
 
-/// One floating chat head: a project (a folder on a machine) with a live agent in it.
+/// One floating chat head: a project (a folder on a machine) with an agent in it.
 class ProjectBubble {
   const ProjectBubble({
     required this.key,
@@ -29,8 +29,9 @@ class ProjectBubble {
       projectLink(machineId, path, terminal: lead.agent.terminal);
 }
 
-/// The projects with a live agent, the one worked on last first, at most [max] of them
-/// (Android folds the rest of a stack away anyway). [touched] is when the person last had
+/// The projects with an agent, the one worked on last first, at most [max] of them
+/// (Android folds the rest of a stack away anyway). An idle project keeps its bubble, like a
+/// chat, and so does one on a machine that is offline for now (its chat shows it stale). [touched] is when the person last had
 /// each agent (`machine/terminal`) open, in epoch ms; an agent never opened from the phone
 /// counts by when its log was last written.
 List<ProjectBubble> planBubbles(
@@ -44,18 +45,14 @@ List<ProjectBubble> planBubbles(
       a.agent.phaseSinceMs;
   final byProject = <String, List<MachineAgent>>{};
   for (final a in all) {
-    if (a.agent.kind == AgentKind.shell || a.stale) continue;
+    if (a.agent.kind == AgentKind.shell) continue;
     byProject.putIfAbsent(projectKeyOf(a), () => []).add(a);
   }
   final out = <(int, ProjectBubble)>[];
   for (final e in byProject.entries) {
-    final live = e.value.where(
-      (a) => a.agent.phase == Phase.working || a.agent.phase == Phase.needsYou,
-    );
-    if (live.isEmpty) continue;
     // The agent touched last, among all of the project's, so the bubble opens where the
     // person was; one that asks wins over that, it is why they come.
-    final asking = live.where((a) => a.agent.phase == Phase.needsYou);
+    final asking = e.value.where((a) => a.agent.phase == Phase.needsYou);
     final pool = asking.isNotEmpty ? asking : e.value;
     final lead = pool.reduce((a, b) => recency(b) > recency(a) ? b : a);
     final newest = e.value.map(recency).reduce((a, b) => a > b ? a : b);

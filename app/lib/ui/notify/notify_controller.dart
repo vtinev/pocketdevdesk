@@ -42,7 +42,7 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   bool finished = false;
   bool failures = false;
 
-  /// Projects with a live agent float over other apps as chat bubbles.
+  /// Projects with an agent float over other apps as chat bubbles.
   bool bubbles = false;
 
   /// Why it is off after being turned on: the permission was refused.

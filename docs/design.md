@@ -378,8 +378,9 @@ device.
 - The notification has the app's own sound (`res/raw/pdd_ask.wav`, channel `needs_you_v2`:
   Android fixes a channel's sound once made), not the person's default.
 - Settings › Notifications › "Floating project chats" (off by default, Android 11+): each
-  project (a folder on a machine) with an agent working or
-  asking floats as an Android bubble, like chat heads, with its own icon (its initials on a
+  project (a folder on a machine) with an agent, idle ones and ones on a machine that is
+  offline for now included, floats as an Android bubble over any app, and the person can
+  drag it anywhere, like chat heads, with its own icon (its initials on a
   muted colour fixed by the project). They are posted while the app is open: Android floats
   only what a foreground app posts, and a bubble then stays afloat once the app is behind. The project touched last is in front
   (Android orders bubbles by last post, so they are posted oldest first); at most five. A
@@ -389,7 +390,9 @@ device.
   bubbles sit on the silent, default-importance channel `project_chats_v2` (bubbles need
   default importance or more); an ask takes its project's
   notification id on `needs_you_v2` and rings, and when it is answered the quiet bubble is
-  posted again. A project with no live agent loses its bubble. The bubble is its own activity with its own Dart entry (`bubbleMain`): the same data
+  posted again. A bubble stays until the person drags it away, the project has no agent left, or it
+  falls out of the newest five. A floating bubble costs no battery of its own: Android
+  draws it, and the app runs only while one is open. The bubble is its own activity with its own Dart entry (`bubbleMain`): the same data
   layer, no watch service, no notifications, so the person sees the command and answers
   there. Finished and error notices never float. Unverified on a phone: memory and battery
   cost of the second engine.
