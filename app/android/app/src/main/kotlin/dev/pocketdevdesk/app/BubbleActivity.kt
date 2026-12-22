@@ -11,6 +11,12 @@ import io.flutter.plugin.common.MethodChannel
 class BubbleActivity : FlutterActivity() {
     override fun getDartEntrypointFunctionName() = "bubbleMain"
 
+    /** Back with nothing left to pop collapses the bubble, keeping its chat, as Android's own back does. */
+    override fun popSystemNavigator(): Boolean {
+        moveTaskToBack(true)
+        return true
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.pocketdevdesk/bubble")
