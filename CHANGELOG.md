@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/vtinev/pocketdevdesk/compare/v0.22.0...v0.22.1) (2026-12-23)
+
+
+### Fixes
+
+* **agents:** place each agent in its own folder so projects stay apart ([a4e1398](https://github.com/vtinev/pocketdevdesk/commit/a4e13980e8b31e8d4bfb7837a334621283a3c7c8))
+
 ## [0.22.0](https://github.com/vtinev/pocketdevdesk/compare/v0.21.0...v0.22.0) (2026-12-23)
 
 
