@@ -49,7 +49,7 @@ pub fn agent_from_terminal(t: &Terminal) -> Option<Agent> {
         terminal: t.address.clone(),
         kind,
         title: title(t),
-        cwd: t.cwd.clone(),
+        cwd: agent_cwd(t),
         project_root: None,
         workspace: workspace(t),
         phase,
@@ -99,6 +99,19 @@ fn shell_phase(t: &Terminal) -> Phase {
         (Some(sh), Some(fg)) if !fg.name.is_empty() && base(sh) != base(&fg.name) => Phase::Working,
         _ => Phase::Idle,
     }
+}
+
+/// Where the agent works: its own process's folder, else the terminal's. A terminal started
+/// as `sh -lc "cd -- <project> && claude"` stays in the folder it opened in, so its own
+/// folder would put every such agent in one project. A shell keeps the terminal's: what runs
+/// in front of it changes with each command.
+fn agent_cwd(t: &Terminal) -> String {
+    t.foreground
+        .as_ref()
+        .map(|f| f.cwd.as_str())
+        .filter(|c| !c.is_empty())
+        .unwrap_or(&t.cwd)
+        .to_string()
 }
 
 /// herdr-app's workspace, from its `where` label (`workspace / tab`).
@@ -316,6 +329,31 @@ mod tests {
         let running = term(json!({"labels": {"pocket-kind": "shell"},
             "status": {"state": "error", "msg": "x"}}));
         assert_eq!(agent_from_terminal(&running).unwrap().activity, None);
+    }
+
+    #[test]
+    fn an_agent_works_in_its_own_folder_not_the_one_its_terminal_opened_in() {
+        let resumed = |dir: &str| {
+            agent_from_terminal(&term(json!({
+                "cwd": "/home/me",
+                "status": {"app": "claude-code", "state": "idle"},
+                "foreground": {"pid": 9, "name": "sh",
+                    "argv": ["sh", "-lc", format!("cd -- '{dir}' && claude --resume x")], "cwd": dir}
+            })))
+            .unwrap()
+            .cwd
+        };
+        assert_eq!(resumed("/home/me/a"), "/home/me/a");
+        assert_eq!(resumed("/home/me/b"), "/home/me/b", "two projects stay two");
+        let no_fg = term(json!({"status": {"app": "codex", "state": "idle"}}));
+        assert_eq!(agent_from_terminal(&no_fg).unwrap().cwd, "/w/app");
+        let shell = term(json!({"argv": ["/bin/zsh"],
+            "foreground": {"pid": 9, "name": "sleep", "argv": ["sleep", "9"], "cwd": "/w"}}));
+        assert_eq!(
+            agent_from_terminal(&shell).unwrap().cwd,
+            "/w/app",
+            "a shell keeps its own"
+        );
     }
 
     #[test]
