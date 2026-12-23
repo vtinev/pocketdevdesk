@@ -34,8 +34,13 @@ abstract interface class Notifier {
 
   /// Starts, or updates, the quiet service that keeps links open ("Watching N agents",
   /// "Preview open: ..."). With [closeAction] its notification has a Close button whose
-  /// presses arrive on [closePressed].
-  Future<void> startWatching(String text, {bool closeAction = false});
+  /// presses arrive on [closePressed]. Without [wakeLock] (battery saver) the CPU may
+  /// sleep between pings.
+  Future<void> startWatching(
+    String text, {
+    bool closeAction = false,
+    bool wakeLock = true,
+  });
   Future<void> stopWatching();
 
   /// The service notification's Close button was pressed.
@@ -71,6 +76,7 @@ class AndroidNotifier implements Notifier {
   final _taps = StreamController<String>.broadcast();
   final _closes = StreamController<void>.broadcast();
   bool _watching = false;
+  bool _wakeLock = true;
 
   static const _closeId = 'close';
 
@@ -98,17 +104,8 @@ class AndroidNotifier implements Notifier {
     visibility: NotificationVisibility.private,
   );
 
-  /// Sets up both plugins; the link that launched the app, if a notification did.
-  Future<String?> init() async {
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        // The status bar's white crook; the launcher icon shrinks to a blob there.
-        android: AndroidInitializationSettings('@drawable/ic_stat_crook'),
-      ),
-      onDidReceiveNotificationResponse: (r) {
-        if (r.payload case final p?) _taps.add(p);
-      },
-    );
+  /// The watch service's options; it reads them when it starts.
+  static void _initService({required bool wakeLock}) {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'watching',
@@ -121,9 +118,23 @@ class AndroidNotifier implements Notifier {
       iosNotificationOptions: const IOSNotificationOptions(),
       foregroundTaskOptions: ForegroundTaskOptions(
         eventAction: ForegroundTaskEventAction.nothing(),
-        allowWakeLock: true,
+        allowWakeLock: wakeLock,
       ),
     );
+  }
+
+  /// Sets up both plugins; the link that launched the app, if a notification did.
+  Future<String?> init() async {
+    await _plugin.initialize(
+      settings: const InitializationSettings(
+        // The status bar's white crook; the launcher icon shrinks to a blob there.
+        android: AndroidInitializationSettings('@drawable/ic_stat_crook'),
+      ),
+      onDidReceiveNotificationResponse: (r) {
+        if (r.payload case final p?) _taps.add(p);
+      },
+    );
+    _initService(wakeLock: true);
     FlutterForegroundTask.initCommunicationPort();
     FlutterForegroundTask.addTaskDataCallback((Object data) {
       if (data == _closeId) _closes.add(null);
@@ -222,12 +233,21 @@ class AndroidNotifier implements Notifier {
   }
 
   @override
-  Future<void> startWatching(String text, {bool closeAction = false}) async {
+  Future<void> startWatching(
+    String text, {
+    bool closeAction = false,
+    bool wakeLock = true,
+  }) async {
     // The Close button needs the service's own isolate (serviceTask); without one,
     // watching alone starts no second engine.
     final buttons = closeAction
         ? const [NotificationButton(id: _closeId, text: 'Close')]
         : const <NotificationButton>[];
+    // The service takes or lets go of its wake lock only when it starts.
+    if (_watching && wakeLock != _wakeLock) {
+      await FlutterForegroundTask.stopService();
+      _watching = false;
+    }
     if (_watching) {
       await FlutterForegroundTask.updateService(
         notificationTitle: 'PocketDevDesk',
@@ -238,6 +258,8 @@ class AndroidNotifier implements Notifier {
       return;
     }
     _watching = true;
+    _wakeLock = wakeLock;
+    _initService(wakeLock: wakeLock);
     await FlutterForegroundTask.startService(
       serviceId: 7,
       serviceTypes: [ForegroundServiceTypes.specialUse],

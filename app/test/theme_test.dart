@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pocketdevdesk/data/services/power_save.dart';
 import 'package:pocketdevdesk/data/wire/chat_event.dart';
 import 'package:pocketdevdesk/ui/chat/widgets/message_view.dart';
 import 'package:pocketdevdesk/ui/chat/widgets/tool_row.dart';
@@ -231,6 +232,27 @@ void main() {
     await tester.pump();
     expect(Tk.terminalFont, isNull);
     Tk.use(Themes.dark);
+  });
+
+  testWidgets('battery_saver_stops_repeating_animations', (tester) async {
+    addTearDown(() => powerSave.value = false);
+    final c = ThemeController(prefs: MemoryPrefs());
+    late bool still;
+    await tester.pumpWidget(
+      ThemedApp(
+        controller: c,
+        home: Builder(
+          builder: (context) {
+            still = MediaQuery.disableAnimationsOf(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(still, isFalse);
+    powerSave.value = true;
+    await tester.pump();
+    expect(still, isTrue);
   });
 
   testWidgets('theme_switch_keeps_state', (tester) async {

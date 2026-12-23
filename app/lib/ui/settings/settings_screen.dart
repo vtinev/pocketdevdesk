@@ -79,6 +79,19 @@ class SettingsScreen extends StatelessWidget {
                     value: n.enabled,
                     onChanged: n.setEnabled,
                   ),
+                  if (n.enabled && n.powerSave)
+                    ListTile(
+                      key: const Key('notify-power-save'),
+                      leading: Icon(
+                        Icons.battery_saver_outlined,
+                        color: Tk.muted,
+                      ),
+                      title: const Text('Battery saver is on'),
+                      subtitle: Text(
+                        'PocketDevDesk checks its links less often until it is off.',
+                        style: TextStyle(color: Tk.muted, fontSize: 12),
+                      ),
+                    ),
                   SwitchListTile(
                     key: const Key('notify-finished'),
                     secondary: const Icon(Icons.task_alt_outlined),

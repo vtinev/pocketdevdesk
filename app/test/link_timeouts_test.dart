@@ -4,6 +4,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdevdesk/data/services/jsonrpc_peer.dart';
 import 'package:pocketdevdesk/data/services/keep_alive.dart';
+import 'package:pocketdevdesk/data/services/power_save.dart';
 import 'package:pocketdevdesk/data/services/link.dart';
 
 void main() {
@@ -83,6 +84,20 @@ void main() {
       );
       async.elapse(const Duration(minutes: 3));
       expect(dead, 0, reason: '2 MB queued ahead of the ping at 0.5 Mbit/s');
+      stop();
+    });
+  });
+
+  test('battery_saver_pings_less_often', () {
+    fakeAsync((async) {
+      powerSave.value = true;
+      addTearDown(() => powerSave.value = false);
+      var pings = 0;
+      final stop = keepAlive(() async => pings++, () {});
+      async.elapse(keepAliveInterval * 3);
+      expect(pings, 0);
+      async.elapse(keepAliveSaverInterval * 3 - keepAliveInterval * 3);
+      expect(pings, 3);
       stop();
     });
   });
