@@ -19,6 +19,7 @@ class BubbleActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        PowerSave.register(flutterEngine, this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.pocketdevdesk/bubble")
             .setMethodCallHandler { call, result ->
                 if (call.method == "link") {

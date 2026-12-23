@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        PowerSave.register(flutterEngine, this)
         launchLink = widgetLink(intent)
         widgets = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.pocketdevdesk/widgets").also {
             running = it

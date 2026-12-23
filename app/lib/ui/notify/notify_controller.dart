@@ -7,6 +7,7 @@ import '../../data/repositories/agents_repository.dart';
 import '../../data/repositories/project_info_repository.dart';
 import '../../data/services/cache_store.dart';
 import '../../data/services/notifier.dart';
+import '../../data/services/power_save.dart' as power;
 import '../../data/wire/agent.dart';
 import '../widgets/widget_painter.dart';
 import 'notify_policy.dart';
@@ -65,6 +66,10 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
   bool _foreground = true;
   bool _watching = false;
   String? _watchText;
+  bool _watchLock = true;
+
+  /// Battery saver is on: the watch checks less often and holds no wake lock.
+  bool get powerSave => power.powerSave.value;
   StreamSubscription<List<MachineAgent>>? _sub;
 
   /// The service's line for an open preview, or null.
@@ -123,10 +128,16 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
       NotifyPolicy(finished: finished, failures: failures);
 
   void start() {
+    power.powerSave.addListener(_powerSaveChanged);
     _sub = source.agents.listen((list) {
       _last = list;
       unawaited(_apply());
     });
+  }
+
+  void _powerSaveChanged() {
+    notifyListeners();
+    unawaited(_apply());
   }
 
   Future<void> setEnabled(bool on) async {
@@ -270,13 +281,23 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
         _recheck = Timer(next.difference(clock()), () => unawaited(_apply()));
       }
     }
-    final parts = [?_preview, if (watch) _watchLine()];
+    final parts = [
+      ?_preview,
+      if (watch) _watchLine(),
+      if (watch && powerSave) 'battery saver: checks less often',
+    ];
     if (parts.isNotEmpty) {
       final text = parts.join(' · ');
-      if (!_watching || text != _watchText) {
+      final lock = !powerSave;
+      if (!_watching || text != _watchText || lock != _watchLock) {
         _watching = true;
         _watchText = text;
-        await notifier.startWatching(text, closeAction: _preview != null);
+        _watchLock = lock;
+        await notifier.startWatching(
+          text,
+          closeAction: _preview != null,
+          wakeLock: lock,
+        );
       }
     } else if (_watching) {
       await _stop();
@@ -304,6 +325,7 @@ class NotifyController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    power.powerSave.removeListener(_powerSaveChanged);
     _recheck?.cancel();
     unawaited(_sub?.cancel());
     super.dispose();

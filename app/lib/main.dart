@@ -13,6 +13,7 @@ import 'data/services/home_widgets.dart';
 import 'data/services/incoming_share.dart';
 import 'data/services/machine_store.dart';
 import 'data/services/notifier.dart';
+import 'data/services/power_save.dart';
 import 'data/services/ssh_link.dart';
 import 'data/services/update_check.dart';
 
@@ -25,6 +26,7 @@ Future<void> bubbleMain() => _run(bubble: true);
 
 Future<void> _run({required bool bubble}) async {
   WidgetsFlutterBinding.ensureInitialized();
+  followPowerSave();
   final dir = await getApplicationSupportDirectory();
   final notifier = bubble ? null : AndroidNotifier();
   // getApplicationSupportDirectory is the app's files folder, where Android reads them.

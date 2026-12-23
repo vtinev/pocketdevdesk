@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketdevdesk/data/repositories/agents_repository.dart';
 import 'package:pocketdevdesk/data/repositories/project_info_repository.dart';
 import 'package:pocketdevdesk/data/services/notifier.dart';
+import 'package:pocketdevdesk/data/services/power_save.dart';
 import 'package:pocketdevdesk/data/wire/agent.dart';
 import 'package:pocketdevdesk/data/wire/project_info.dart';
 import 'package:pocketdevdesk/ui/notify/notify_controller.dart';
@@ -62,8 +63,13 @@ class FakeNotifier implements Notifier {
   }
 
   @override
-  Future<void> startWatching(String text, {bool closeAction = false}) async =>
-      log.add('watch $text${closeAction ? ' +close' : ''}');
+  Future<void> startWatching(
+    String text, {
+    bool closeAction = false,
+    bool wakeLock = true,
+  }) async => log.add(
+    'watch $text${closeAction ? ' +close' : ''}${wakeLock ? '' : ' -lock'}',
+  );
 
   @override
   Stream<void> get closePressed => const Stream.empty();
@@ -135,6 +141,11 @@ void main() {
     );
     await c.load();
     c.start();
+    final mine = c;
+    addTearDown(() {
+      powerSave.value = false;
+      mine.dispose();
+    });
   });
 
   test('off_does_nothing', () async {
@@ -414,6 +425,50 @@ void main() {
     await feed([busy('t1')]);
     await feed([erred('t1')]);
     expect(n.shows, isEmpty);
+  });
+
+  test('battery_saver_slows_the_watch_and_drops_its_wake_lock', () async {
+    await c.setEnabled(true);
+    await feed([busy('t1')]);
+    c.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await pumpEventQueue();
+    powerSave.value = true;
+    await pumpEventQueue();
+    expect(
+      n.log.last,
+      'watch Watching 1 agent · battery saver: checks less often -lock',
+    );
+    expect(c.powerSave, isTrue);
+    powerSave.value = false;
+    await pumpEventQueue();
+    expect(
+      n.log.last,
+      'watch Watching 1 agent',
+      reason: 'the wake lock is back',
+    );
+  });
+
+  testWidgets('settings_says_when_battery_saver_is_on', (tester) async {
+    final theme = ThemeController(prefs: prefs);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsScreen(
+          theme: theme,
+          notify: c,
+          mods: ModsController(
+            backend: FakeMods(),
+            prefs: prefs,
+            machines: () => const [],
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => c.setEnabled(true));
+    await tester.pump();
+    expect(find.byKey(const Key('notify-power-save')), findsNothing);
+    powerSave.value = true;
+    await tester.pump();
+    expect(find.text('Battery saver is on'), findsOneWidget);
   });
 
   testWidgets('settings_failures_switch_follows_notifications', (tester) async {

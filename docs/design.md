@@ -422,6 +422,12 @@ device.
   remains).
 - Chat list virtualised; streaming updates only the changed message.
 - Budgets measured on the owner's phone with profile builds.
+- Battery saver (Android's power save mode, followed live) slows what runs on its
+  own and keeps what the person asked for: links are pinged every 60 s instead of
+  15 s (an ask still arrives at once; a dead link takes up to two minutes to find),
+  the §7.7 watch holds no wake lock and says "battery saver: checks less often",
+  repeating animations stop as with "Remove animations", and Settings ›
+  Notifications says it is on. Nothing is turned off, and no ask waits for it.
 
 ### 7.9 CI/CD and releases
 

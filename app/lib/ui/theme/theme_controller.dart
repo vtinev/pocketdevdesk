@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/services/power_save.dart';
 import '../../data/services/cache_store.dart';
 import 'palette.dart';
 import 'themes.dart';
@@ -99,7 +100,16 @@ class _ThemedAppState extends State<ThemedApp> {
     navigatorKey: widget.navigatorKey,
     navigatorObservers: widget.navigatorObservers,
     theme: PocketTheme.current(),
-    builder: widget.builder,
+    // Battery saver stops repeating animations, as Android's "Remove animations" does.
+    builder: (context, child) => ValueListenableBuilder(
+      valueListenable: powerSave,
+      builder: (context, save, _) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: save || MediaQuery.disableAnimationsOf(context),
+        ),
+        child: widget.builder?.call(context, child) ?? child!,
+      ),
+    ),
     home: widget.home,
   );
 }
