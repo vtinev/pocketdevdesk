@@ -3,6 +3,6 @@ resolver = "2"
 members = ["crates/hc", "crates/agents", "crates/pocketd"]
 
 [workspace.package]
-version = "0.21.0"
+version = "0.22.0"
 edition = "2021"
 license = "Apache-2.0"

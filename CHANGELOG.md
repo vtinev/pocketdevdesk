@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.22.0](https://github.com/vtinev/pocketdevdesk/compare/v0.21.0...v0.22.0) (2026-12-23)
+
+
+### Features
+
+* **app:** check less often and pause animations under battery saver ([19a2501](https://github.com/vtinev/pocketdevdesk/commit/19a250160cc0248e494fc2cf78184889ff562de1))
+
+
+### Fixes
+
+* **codex:** show commands run through stored helpers and backticks ([0cec16b](https://github.com/vtinev/pocketdevdesk/commit/0cec16b6ffe921e67e5b8be0e6dc7b46bf240d0b))
+
 ## [0.21.0](https://github.com/vtinev/pocketdevdesk/compare/v0.20.0...v0.21.0) (2026-12-22)
 
 
