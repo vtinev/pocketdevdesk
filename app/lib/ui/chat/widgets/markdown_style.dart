@@ -1,10 +1,13 @@
-import 'dart:typed_data';
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 
 import 'package:markdown_widget/markdown_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../files/path_link.dart';
+import '../../shell/toast.dart';
 import '../../theme/tokens.dart';
 
 /// Opens a tapped link in the browser. Only web and mail links: a message is
@@ -140,7 +143,7 @@ MarkdownConfig chatMarkdownConfig({double scale = 1}) {
         textColor: Tk.textSoft,
       ),
       // A calm block, no syntax colours: the command matters, not the rainbow.
-      PreConfig(builder: (code, _) => _codeBlock(code, scale)),
+      PreConfig(builder: (code, _) => _CodeBlock(code.trimRight(), scale)),
     ],
   );
 }
@@ -172,28 +175,55 @@ class _Heading extends HeadingConfig {
   final TextStyle style;
 }
 
-Widget _codeBlock(String code, double scale) => Container(
-  width: double.infinity,
-  margin: const EdgeInsets.symmetric(vertical: Tk.s8),
-  padding: const EdgeInsets.all(Tk.s12),
-  decoration: BoxDecoration(
-    color: Tk.background,
-    borderRadius: BorderRadius.circular(Tk.radiusChip),
-    border: Border.all(color: Tk.line),
-  ),
-  child: SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Text(
-      code.trimRight(),
-      style: TextStyle(
-        fontFamily: Tk.fontMono,
-        fontSize: 12.5 * scale,
-        height: 1.5,
-        color: Tk.textSoft,
-      ),
+/// A command or a file's lines, with a copy button: a long line scrolls sideways, which
+/// a selection drag would fight, so one tap takes the whole block.
+class _CodeBlock extends StatelessWidget {
+  const _CodeBlock(this.code, this.scale);
+
+  final String code;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.symmetric(vertical: Tk.s8),
+    padding: const EdgeInsets.only(left: Tk.s12),
+    decoration: BoxDecoration(
+      color: Tk.background,
+      borderRadius: BorderRadius.circular(Tk.radiusChip),
+      border: Border.all(color: Tk.line),
     ),
-  ),
-);
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(vertical: Tk.s12),
+            child: Text(
+              code,
+              style: TextStyle(
+                fontFamily: Tk.fontMono,
+                fontSize: 12.5 * scale,
+                height: 1.5,
+                color: Tk.textSoft,
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          key: const Key('code-copy'),
+          tooltip: 'Copy',
+          icon: Icon(Icons.content_copy_outlined, size: 16, color: Tk.muted),
+          onPressed: () {
+            unawaited(Clipboard.setData(ClipboardData(text: code)));
+            ToastScope.maybeOf(context)?.show('Copied');
+          },
+        ),
+      ],
+    ),
+  );
+}
 
 /// File names and commands in a sentence: a rounded accent chip, a size down from the
 /// prose. The package's own node let the paragraph size win and had square corners.

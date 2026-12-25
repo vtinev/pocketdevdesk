@@ -83,6 +83,32 @@ void main() {
       expect(copied, ['Fixed']);
     });
 
+    testWidgets('a_code_block_copies_whole_with_one_tap', (tester) async {
+      final copied = mockClipboard(tester);
+      final toasts = Toasts();
+      const line =
+          'cd /opt/wordtavern && deploy/deploy.sh --env prod --with-a-very-long-tail';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ToastScope(
+            toasts: toasts,
+            child: Scaffold(
+              body: AgentText(
+                text: 'Run:\n\n```sh\n$line\n```\n',
+                onLink: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('code-copy')));
+      await tester.pump();
+      expect(copied, [
+        line,
+      ], reason: 'the whole command, past the visible edge');
+      expect(toasts.message, 'Copied');
+    });
+
     testWidgets('links_and_path_chips_still_open_on_a_tap', (tester) async {
       String? link, path;
       await show(tester, onLink: (u) => link = u, onPath: (p) => path = p);
