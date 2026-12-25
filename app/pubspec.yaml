@@ -7,18 +7,18 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.13.0
-  dartssh2: ^4.3.0
+  material_ui: ^1.14.0
+  dartssh2: ^4.5.0
   crypto: ^3.0.8
   flutter_secure_storage: ^11.2.0
   cryptography: ^2.9.0
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   markdown_widget: ^2.3.2+8
   url_launcher: ^6.3.3
   flutter_svg: ^2.6.0
   image_picker: ^1.2.4
-  flutter_file_dialog: ^3.3.6
-  flutter_local_notifications: ^23.0.4
+  flutter_file_dialog: ^3.3.8
+  flutter_local_notifications: ^23.2.0
   flutter_foreground_task: ^11.0.3
   xterm: 4.0.0
 dev_dependencies:
