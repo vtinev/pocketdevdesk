@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/vtinev/pocketdevdesk/compare/v0.22.1...v0.23.0) (2026-12-25)
+
+
+### Features
+
+* **chat:** copy a code block with one tap ([f9864d6](https://github.com/vtinev/pocketdevdesk/commit/f9864d67862d70719e5bba5436263cd8ca64ef69))
+
 ## [0.22.1](https://github.com/vtinev/pocketdevdesk/compare/v0.22.0...v0.22.1) (2026-12-23)
 
 
